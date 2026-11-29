@@ -11,9 +11,11 @@
 import { firebaseConfig } from "./firebase-config.js";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup,
-         signInWithRedirect, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { initializeFirestore, persistentLocalCache, doc, getDoc, setDoc, updateDoc,
-         deleteDoc, onSnapshot, collection, getDocs, serverTimestamp }
+         signInWithRedirect, signOut, signInWithEmailAndPassword,
+         createUserWithEmailAndPassword }
+         from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { initializeFirestore, getFirestore, persistentLocalCache, doc, getDoc, setDoc, updateDoc,
+         deleteDoc, onSnapshot, collection, getDocs, serverTimestamp, deleteField }
          from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const app = document.getElementById("app");
@@ -25,6 +27,9 @@ if (firebaseConfig.apiKey.includes("ضع")) {
 }
 
 const fb   = initializeApp(firebaseConfig);
+// نسخة ثانية من Firebase نستعملها فقط لإنشاء حسابات الطلاب، حتى لا يخرج الأستاذ من حسابه
+const creatorAuth = getAuth(initializeApp(firebaseConfig, "creator"));
+const STUDENT_DOMAIN = "@users.english-book.app";
 const auth = getAuth(fb);
 // persistentLocalCache = يحفظ البيانات على الجهاز ليعمل التطبيق بدون إنترنت
 const db   = initializeFirestore(fb, { localCache: persistentLocalCache() });
@@ -34,12 +39,23 @@ const teacherBtn = document.querySelector('nav [data-page="teacher"]');
 const SECTIONS = ["أ", "ب", "ج", "د"];
 const CACHE_KEY = "english-book-units";   // نسخة من المحتوى للعمل بدون إنترنت
 
+// رقم خاص بهذا الجهاز: الحساب يُربط بأول جهاز يدخل منه، ولا يفتح على جهاز ثاني
+// إلا إذا فكّ الأستاذ الربط (حتى لا يتشارك أكثر من طالب نفس الحساب)
+const DEVICE_KEY = "eb-device";
+const DEVICE = localStorage.getItem(DEVICE_KEY) || (() => {
+  const id = (crypto.randomUUID ? crypto.randomUUID() : Date.now() + "-" + Math.random().toString(36).slice(2));
+  localStorage.setItem(DEVICE_KEY, id);
+  return id;
+})();
+
 let stopWatching = null;  // لإيقاف مراقبة حالة الطالب عند الخروج
 let entered = false;      // هل دخل الطالب إلى الكتاب؟
 
 // يمنع أي نص يكتبه الطالب (مثل اسمه) من أن يُقرأ كأوامر HTML
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+// الحسابات باسم مستخدم تُحفظ كإيميل داخلي؛ نعرض الاسم فقط
+const shown = e => String(e ?? "").replace("@users.english-book.app", "");
 
 // شاشة بدون الشريط السفلي (للدخول والانتظار)
 function screen(html) {
@@ -79,6 +95,14 @@ onAuthStateChanged(auth, async user => {
   stopWatching = onSnapshot(doc(db, "users", user.uid), snap => {
     if (!snap.exists()) return showRegister(user);
     const d = snap.data();
+    // ربط الحساب بالجهاز
+    if (!d.device) {
+      updateDoc(doc(db, "users", user.uid), { device: DEVICE }).catch(() => {});
+    } else if (d.device !== DEVICE) {
+      entered = false;
+      localStorage.removeItem(CACHE_KEY);
+      return showMessage("🔒", "هذا الحساب مفتوح على جهاز ثاني، وكل حساب يشتغل على جهاز واحد فقط.<br>إذا غيّرت تلفونك، اطلب من الأستاذ «فك ربط الجهاز».", user);
+    }
     if (d.status === "approved") {
       if (!entered) enterBook(user, d);
     } else if (d.status === "blocked") {
@@ -99,10 +123,46 @@ function showLogin() {
     <div class="card center">
       <div class="big">📘</div>
       <h2>English Book · 6th Science</h2>
-      <p class="muted">سجّل دخولك بحساب Google. سيصل طلبك إلى الأستاذ، وبعد موافقته يُفتح لك الكتاب.</p>
-      <button class="primary" id="google">الدخول بحساب Google</button>
+      <p class="muted">ادخل باسم المستخدم والرقم السري اللي أعطاك إياهم الأستاذ.</p>
+
+      <label>اسم المستخدم أو الإيميل</label>
+      <input class="field en" id="user" dir="ltr" autocomplete="username" autocapitalize="none" maxlength="60">
+      <label>الرقم السري</label>
+      <input class="field en" id="pass" dir="ltr" type="password" autocomplete="current-password" maxlength="60">
+      <button class="primary" id="login">دخول</button>
+      <p class="muted" style="font-size:13px">نسيت الرقم السري؟ راجع الأستاذ.</p>
+      <button class="secondary" id="google" style="font-size:12px;margin-top:18px">دخول الأستاذ بحساب Google</button>
       <p id="err"></p>
     </div>`);
+
+  const err = m => app.querySelector("#err").innerHTML = m ? `<div class="error">${m}</div>` : "";
+  // اسم المستخدم بدون @ نحوّله لإيميل داخلي، لأن Firebase يحتاج إيميلاً
+  const toEmail = u => u.includes("@") ? u : u.toLowerCase() + STUDENT_DOMAIN;
+  const read = () => ({ u: app.querySelector("#user").value.trim(), p: app.querySelector("#pass").value });
+  const MSG = {
+    "auth/invalid-credential": "اسم المستخدم أو الرقم السري غير صحيح.",
+    "auth/wrong-password": "الرقم السري غير صحيح.",
+    "auth/user-not-found": "لا يوجد حساب بهذا الاسم.",
+    "auth/email-already-in-use": "هذا الاسم مستخدم. اختر اسماً آخر أو اضغط «دخول».",
+    "auth/weak-password": "الرقم السري قصير. اكتب 6 أحرف أو أرقام على الأقل.",
+    "auth/invalid-email": "اسم المستخدم غير صالح. استعمل حروفاً إنكليزية وأرقاماً فقط.",
+    "auth/too-many-requests": "محاولات كثيرة. انتظر قليلاً ثم أعد المحاولة.",
+    "auth/network-request-failed": "لا يوجد إنترنت."
+  };
+  const fail = e => err(MSG[e.code] || "تعذّر الدخول: " + esc(e.code));
+  const valid = ({ u, p }) => {
+    if (!u) { err("اكتب اسم المستخدم."); return false; }
+    if (!u.includes("@") && !/^[a-zA-Z0-9._-]{3,30}$/.test(u)) {
+      err("اسم المستخدم: 3 أحرف على الأقل، حروف إنكليزية وأرقام فقط، بدون مسافات."); return false; }
+    if (p.length < 6) { err("الرقم السري: 6 أحرف أو أرقام على الأقل."); return false; }
+    return true;
+  };
+
+  app.querySelector("#login").onclick = async () => {
+    const v = read(); if (!valid(v)) return; err("");
+    try { await signInWithEmailAndPassword(auth, toEmail(v.u), v.p); } catch (e) { fail(e); }
+  };
+  app.querySelector("#pass").onkeydown = e => { if (e.key === "Enter") app.querySelector("#login").click(); };
   app.querySelector("#google").onclick = async () => {
     const provider = new GoogleAuthProvider();
     try {
@@ -144,7 +204,7 @@ function showRegister(user) {
     if (!section) return err.innerHTML = `<div class="error">اختر شعبتك.</div>`;
     try {
       await setDoc(doc(db, "users", user.uid), {
-        name, section, email: user.email || "", status: "pending",
+        name, section, email: user.email || "", status: "pending", device: DEVICE,
         createdAt: serverTimestamp()
       });
     } catch (e) {
@@ -158,7 +218,7 @@ function showMessage(icon, text, user) {
     <div class="card center">
       <div class="big">${icon}</div>
       <p>${text}</p>
-      <p class="muted en">${esc(user.email)}</p>
+      <p class="muted en">${esc(shown(user.email))}</p>
       <button class="secondary" id="out">تسجيل الخروج</button>
       <p class="muted" style="font-size:11px;margin-top:16px">رقم الحساب: <bdi>${esc(user.uid)}</bdi></p>
     </div>`);
@@ -232,6 +292,24 @@ EB.showTeacher = async function showTeacher() {
     </select>
     <div id="list">${list.length ? "" : `<div class="card muted center">لا يوجد طلاب هنا.</div>`}</div>
     <div class="card">
+      <h2>➕ إضافة طالب</h2>
+      <p class="muted">تسوّي للطالب اسم مستخدم ورقم سري وتعطيه إياهم. الحساب يُقبل مباشرة.</p>
+      <label>الاسم الثلاثي</label>
+      <input class="field" id="nName" maxlength="60">
+      <label>الشعبة</label>
+      <select class="field" id="nSec">
+        <option value="">— اختر —</option>
+        ${SECTIONS.map(s => `<option value="${s}">${s}</option>`).join("")}
+      </select>
+      <label>اسم المستخدم (حروف إنكليزية وأرقام)</label>
+      <input class="field en" id="nUser" dir="ltr" autocapitalize="none" maxlength="30">
+      <label>الرقم السري (6 على الأقل)</label>
+      <input class="field en" id="nPass" dir="ltr" maxlength="30">
+      <button class="secondary" id="nGen" style="font-size:13px">🎲 رقم سري عشوائي</button>
+      <button class="primary" id="nAdd">إضافة الطالب</button>
+      <p id="nMsg"></p>
+    </div>
+    <div class="card">
       <h2>📤 رفع محتوى الكتاب</h2>
       <p class="muted">اختر ملف <b>units.js</b> من حاسوبك. سيصل المحتوى الجديد لكل الطلاب المقبولين.</p>
       <input type="file" id="file" accept=".js,.txt" class="field">
@@ -243,6 +321,9 @@ EB.showTeacher = async function showTeacher() {
   app.querySelector("#sec").onchange = e => { sectionFilter = e.target.value; showTeacher(); };
   app.querySelector("#out").onclick = EB.logout;
   app.querySelector("#file").onchange = e => uploadUnits(e.target.files[0]);
+  app.querySelector("#nGen").onclick = () =>
+    app.querySelector("#nPass").value = String(Math.floor(100000 + Math.random() * 900000));
+  app.querySelector("#nAdd").onclick = addStudent;
 
   const box = app.querySelector("#list");
   list.forEach(s => {
@@ -252,11 +333,12 @@ EB.showTeacher = async function showTeacher() {
     div.className = "card";
     div.innerHTML = `
       <b>${esc(s.name)}</b> <span class="muted">· شعبة ${esc(s.section)}</span>
-      <div class="muted en">${esc(s.email)}</div>
+      <div class="muted en">${esc(shown(s.email))}</div>
       ${s.status === "approved" ? `<div class="muted">الدرجات: ${scores}</div>` : ""}
       <div class="small-btns">
         ${s.status !== "approved" ? `<button class="ok" data-a="approved">✅ قبول</button>` : ""}
         ${s.status !== "blocked"  ? `<button class="stop" data-a="blocked">⛔ إيقاف</button>` : ""}
+        ${s.device ? `<button class="grey" data-a="unlink">🔓 فك ربط الجهاز</button>` : ""}
         <button class="grey" data-a="delete">🗑 حذف</button>
       </div>`;
     div.querySelectorAll("[data-a]").forEach(b => b.onclick = async () => {
@@ -265,6 +347,7 @@ EB.showTeacher = async function showTeacher() {
       b.disabled = true;
       try {
         if (a === "delete") await deleteDoc(doc(db, "users", s.id));
+        else if (a === "unlink") await updateDoc(doc(db, "users", s.id), { device: deleteField() });
         else await updateDoc(doc(db, "users", s.id), { status: a });
         showTeacher();
       } catch (e) { alert("تعذّر التنفيذ: " + e.code); b.disabled = false; }
@@ -272,6 +355,43 @@ EB.showTeacher = async function showTeacher() {
     box.appendChild(div);
   });
 };
+
+// الأستاذ ينشئ حساب طالب: اسم مستخدم + رقم سري، ثم يقبله مباشرة
+async function addStudent() {
+  const v = id => app.querySelector(id).value.trim();
+  const name = v("#nName"), section = v("#nSec"), user = v("#nUser").toLowerCase(), pass = v("#nPass");
+  const msg = app.querySelector("#nMsg");
+  const bad = t => msg.innerHTML = `<div class="error">${t}</div>`;
+  if (name.split(/\s+/).length < 2) return bad("اكتب اسم الطالب كاملاً.");
+  if (!section) return bad("اختر الشعبة.");
+  if (!/^[a-z0-9._-]{3,30}$/.test(user)) return bad("اسم المستخدم: 3 أحرف على الأقل، حروف إنكليزية وأرقام فقط، بدون مسافات.");
+  if (pass.length < 6) return bad("الرقم السري: 6 أحرف أو أرقام على الأقل.");
+  const btn = app.querySelector("#nAdd"); btn.disabled = true;
+  msg.textContent = "⏳ جارٍ الإنشاء…";
+  try {
+    const cred = await createUserWithEmailAndPassword(creatorAuth, user + STUDENT_DOMAIN, pass);
+    // الطالب الجديد يكتب طلبه (القواعد تسمح له فقط)، ثم الأستاذ يقبله
+    const sdb = getFirestore(creatorAuth.app);
+    await setDoc(doc(sdb, "users", cred.user.uid), {
+      name, section, email: user + STUDENT_DOMAIN, status: "pending", createdAt: serverTimestamp()
+    });
+    await signOut(creatorAuth);
+    await updateDoc(doc(db, "users", cred.user.uid), { status: "approved" });
+    filter = "approved";
+    await EB.showTeacher();
+    app.querySelector("#nMsg").innerHTML = `<div class="card center">
+      ✅ تمت إضافة <b>${esc(name)}</b><br>
+      اسم المستخدم: <b class="en">${esc(user)}</b><br>
+      الرقم السري: <b class="en">${esc(pass)}</b><br>
+      <small class="muted">اكتبهم وأعطهم للطالب. الرقم السري ما ينحفظ بالتطبيق.</small></div>`;
+    app.querySelector("#nMsg").scrollIntoView({ behavior: "smooth", block: "center" });
+  } catch (e) {
+    signOut(creatorAuth).catch(() => {});
+    btn.disabled = false;
+    bad(e.code === "auth/email-already-in-use" ? "اسم المستخدم مستعمل. اختر اسماً آخر."
+      : "تعذّر الإنشاء: " + esc(e.code || e.message));
+  }
+}
 
 // يقرأ ملف units.js ويرفع كل وحدة كمستند في Firebase
 async function uploadUnits(file) {
