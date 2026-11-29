@@ -97,8 +97,8 @@ function showHome() {
 //  صفحة الوحدة مع التبويبات
 // =====================================================
 const TABS = [
-  ["reading", "📖 قراءة"], ["words", "🔤 كلمات"], ["video", "🎬 فيديو"],
-  ["quiz", "✅ اختبار"], ["summary", "📝 ملخص"]
+  ["reading", "📖 قراءة"], ["explain", "🧑‍🏫 شرح"], ["words", "🔤 كلمات"],
+  ["video", "🎬 فيديو"], ["quiz", "✅ اختبار"], ["summary", "📝 ملخص"]
 ];
 
 function showUnit(u, tab) {
@@ -111,10 +111,68 @@ function showUnit(u, tab) {
 
   const content = document.getElementById("content");
   if (tab === "reading") showReading(u, content);
+  if (tab === "explain") showExplain(u, content);
   if (tab === "words")   showWords(u, content);
   if (tab === "video")   showVideo(u, content);
-  if (tab === "quiz")    startQuiz(u, content);
+  if (tab === "quiz")    chooseQuiz(u, content);
   if (tab === "summary") showSummary(u, content);
+}
+
+// الشرح: لكل درس بطاقة تُفتح عند الضغط عليها
+// u.explain = [ { lesson: رقم الدرس، title: العنوان، html: نص الشرح } ]
+function showExplain(u, content) {
+  const list = u.explain || [];
+  if (!list.length) {
+    content.innerHTML = `<div class="card" style="text-align:center">
+      <div style="font-size:40px">🧑‍🏫</div><p>شرح هذه الوحدة سيُضاف قريباً</p></div>`;
+    return;
+  }
+  content.innerHTML = "";
+  list.forEach((part, k) => {
+    const card = document.createElement("div");
+    card.className = "card";
+    card.innerHTML = `
+      <button class="lesson-head" style="width:100%;border:none;background:none;padding:0;text-align:right;display:flex;justify-content:space-between;align-items:center;gap:8px">
+        <span><b>الدرس ${part.lesson}</b><div class="muted en">${part.title}</div></span>
+        <span class="arrow" style="font-size:20px">${k === 0 ? "▲" : "▼"}</span>
+      </button>
+      <div class="explain-body" style="margin-top:10px;line-height:1.9;${k === 0 ? "" : "display:none"}">${part.html}</div>`;
+    const body = card.querySelector(".explain-body");
+    card.querySelector(".lesson-head").onclick = () => {
+      const open = body.style.display === "none";
+      body.style.display = open ? "" : "none";
+      card.querySelector(".arrow").textContent = open ? "▲" : "▼";
+    };
+    content.appendChild(card);
+  });
+}
+
+// الاختبار: الطالب يختار اختبار درس واحد أو اختبار الوحدة كاملة
+// كل سؤال فيه lesson = رقم الدرس (الأسئلة بدون رقم تظهر في اختبار الوحدة فقط)
+function chooseQuiz(u, content) {
+  const lessons = [...new Set(u.quiz.map(q => q.lesson).filter(n => n))].sort((a, b) => a - b);
+  if (!lessons.length) return startQuiz(u, content);
+  const title = n => {
+    const r = u.reading.find(p => typeof p === "object" && p.lesson === n);
+    return r ? r.title : "";
+  };
+  content.innerHTML = `<h2>اختر الاختبار</h2>`;
+  lessons.forEach(n => {
+    const count = u.quiz.filter(q => q.lesson === n).length;
+    const best = progress.lessonQuiz && progress.lessonQuiz[u.number + "-" + n];
+    const b = document.createElement("button");
+    b.className = "card unit";
+    b.innerHTML = `<span class="num">${n}</span><span class="info"><b>الدرس ${n}</b>
+      <div class="muted en">${title(n)}</div>
+      <div class="muted">${count} أسئلة${best === undefined ? "" : " · أعلى درجة: " + pct(best)}</div></span>`;
+    b.onclick = () => startQuiz(u, content, n);
+    content.appendChild(b);
+  });
+  const all = document.createElement("button");
+  all.className = "primary";
+  all.textContent = `📋 اختبار الوحدة كاملة (${u.quiz.length} سؤالاً)`;
+  all.onclick = () => startQuiz(u, content);
+  content.appendChild(all);
 }
 
 // القراءة: نصوص الوحدة، كل نص له عنوان، وكل فقرة معها زر استماع
@@ -166,22 +224,24 @@ function showVideo(u, content) {
 
 function showSummary(u, content) {
   content.innerHTML = `<div class="card en"><h2>Summary</h2>
-    <ul>${u.summary.map(s => `<li style="margin-bottom:10px;line-height:1.6">${s}</li>`).join("")}</ul></div>`;
+    <ul>${u.summary.filter(s => !(u.explain && s.startsWith("<div"))).map(s => `<li style="margin-bottom:10px;line-height:1.6">${s}</li>`).join("")}</ul></div>`;
 }
 
 // =====================================================
 //  الاختبار
 // =====================================================
-function startQuiz(u, content) {
+// lesson = رقم الدرس لاختبار درس واحد، أو فارغ لاختبار الوحدة كاملة
+function startQuiz(u, content, lesson) {
+  const questions = lesson ? u.quiz.filter(q => q.lesson === lesson) : u.quiz;
   let i = 0, score = 0;
   const mistakes = [];
 
   function next() {
-    if (i === u.quiz.length) return finish();
-    const item = u.quiz[i];
+    if (i === questions.length) return finish();
+    const item = questions[i];
     content.innerHTML = `<div class="card">
-      <div class="muted">السؤال ${i + 1} من ${u.quiz.length}</div>
-      ${bar(i / u.quiz.length * 100)}
+      <div class="muted">${lesson ? "الدرس " + lesson + " · " : ""}السؤال ${i + 1} من ${questions.length}</div>
+      ${bar(i / questions.length * 100)}
       <h3 class="en">${item.q}</h3></div>`;
     const card = content.querySelector(".card");
     item.options.forEach((opt, k) => {
@@ -200,16 +260,23 @@ function startQuiz(u, content) {
   }
 
   function finish() {
-    const percent = Math.round(score / u.quiz.length * 100);
-    if (percent > (progress.quiz[u.number] || 0)) { progress.quiz[u.number] = percent; save(); }
+    const percent = Math.round(score / questions.length * 100);
+    if (lesson) {
+      // درجة الدرس تُحفظ وحدها، ولا تغيّر درجة الوحدة
+      progress.lessonQuiz = progress.lessonQuiz || {};
+      const key = u.number + "-" + lesson;
+      if (percent > (progress.lessonQuiz[key] || 0)) { progress.lessonQuiz[key] = percent; save(); }
+    } else if (percent > (progress.quiz[u.number] || 0)) { progress.quiz[u.number] = percent; save(); }
     const msg = percent === 100 ? "ممتاز! 🌟" : percent >= 50 ? "أحسنت، استمر 👍" : "راجع الدرس وحاول مرة أخرى 💪";
     content.innerHTML = `<div class="card" style="text-align:center">
-      <div class="score">${score} / ${u.quiz.length}</div><p>${msg}</p></div>` +
+      <div class="score">${score} / ${questions.length}</div><p>${msg}</p></div>` +
       (mistakes.length ? `<h2>الأسئلة التي أخطأت فيها</h2>` + mistakes.map(m =>
         `<div class="card en"><div>${m.q}</div><b style="color:var(--good)">✔ ${m.options[m.answer]}</b></div>`
       ).join("") : "") +
-      `<button class="primary">أعد الاختبار</button>`;
-    content.querySelector(".primary").onclick = () => startQuiz(u, content);
+      `<button class="primary">أعد الاختبار</button>` +
+      `<button class="secondary">⬅ اختبار آخر</button>`;
+    content.querySelector(".primary").onclick = () => startQuiz(u, content, lesson);
+    content.querySelector(".secondary").onclick = () => chooseQuiz(u, content);
   }
 
   next();
@@ -324,6 +391,9 @@ const EB = window.EB = {
     for (const [n, score] of Object.entries(remote.quiz || {}))
       progress.quiz[n] = Math.max(score, progress.quiz[n] || 0);
     Object.assign(progress.known, remote.known || {});
+    progress.lessonQuiz = progress.lessonQuiz || {};
+    for (const [k, score] of Object.entries(remote.lessonQuiz || {}))
+      progress.lessonQuiz[k] = Math.max(score, progress.lessonQuiz[k] || 0);
     localStorage.setItem(SAVE_KEY, JSON.stringify(progress));
   },
   resetLocal() {
