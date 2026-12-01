@@ -335,6 +335,7 @@ EB.showTeacher = async function showTeacher() {
       <b>${esc(s.name)}</b> <span class="muted">· شعبة ${esc(s.section)}</span>
       <div class="muted en">${esc(shown(s.email))}</div>
       ${s.status === "approved" ? `<div class="muted">الدرجات: ${scores}</div>` : ""}
+      ${s.sullam ? `<div class="muted">سُلّم الإنجليزية: ${Number(s.sullam.xp) || 0} نقطة · ${Object.values(s.sullam.words || {}).filter(n => n >= 2).length} كلمة متقنة</div>` : ""}
       <div class="small-btns">
         ${s.status !== "approved" ? `<button class="ok" data-a="approved">✅ قبول</button>` : ""}
         ${s.status !== "blocked"  ? `<button class="stop" data-a="blocked">⛔ إيقاف</button>` : ""}
