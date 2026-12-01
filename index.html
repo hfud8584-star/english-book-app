@@ -153,7 +153,10 @@
   <!-- ===== HTML: هيكل الصفحة ===== -->
   <header>
     <button id="back" aria-label="رجوع">→</button>
-    <h1 id="title">English Book</h1>
+    <div style="flex:1">
+      <h1 id="title">English Book</h1>
+      <div style="font-size:12px;opacity:.85">تصميم الأستاذ أحمد العلي</div>
+    </div>
   </header>
 
   <main id="app"><div class="card center">⏳ جارٍ التحميل…</div></main>
@@ -169,5 +172,17 @@
   <!-- ===== JavaScript ===== -->
   <script src="app.js"></script>                 <!-- طريقة عمل التطبيق -->
   <script type="module" src="auth.js"></script>  <!-- تسجيل الدخول وموافقة الأستاذ -->
+
+  <!-- بطاقة «سُلّم الإنجليزية» في الصفحة الرئيسية (تظهر تحت زر التثبيت) -->
+  <script>
+    new MutationObserver(() => {
+      const box = document.getElementById("install");
+      if (!box || document.getElementById("sullam-card")) return;
+      box.insertAdjacentHTML("afterend", `<a id="sullam-card" href="sullam.html" class="card unit" style="text-decoration:none;color:inherit">
+        <span class="num en">Aa</span>
+        <span class="info"><b>سُلّم الإنجليزية</b>
+          <div class="muted">مفردات وبطاقات واختبارات وقواعد · 13 وحدة</div></span></a>`);
+    }).observe(document.getElementById("app"), { childList: true });
+  </script>
 </body>
 </html>
