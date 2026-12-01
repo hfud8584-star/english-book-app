@@ -37,19 +37,39 @@ function totalPercent() {
 }
 
 // ---------- أدوات صغيرة ----------
-function speak(text) {
+// النطق: الضغطة الأولى تشغّل الصوت، والضغطة الثانية على نفس الزر توقفه (⏹)
+// النص الطويل يُقسَّم إلى جمل، لأن بعض هواتف أندرويد تقطع الصوت في النصوص الطويلة
+let speakingText = "", speakingBtn = null;
+function stopSpeak() {
   speechSynthesis.cancel();
-  const s = new SpeechSynthesisUtterance(text);
-  s.lang = "en-US";
-  s.rate = 0.9; // أبطأ قليلاً ليفهم الطالب
-  speechSynthesis.speak(s);
+  if (speakingBtn) speakingBtn.textContent = "🔊";
+  speakingText = ""; speakingBtn = null;
 }
+function speak(text, btn) {
+  const again = speakingText === text && (speechSynthesis.speaking || speechSynthesis.pending);
+  stopSpeak();
+  if (again) return;                       // ضغطة ثانية = إيقاف
+  speakingText = text;
+  if (btn) { speakingBtn = btn; btn.textContent = "⏹"; }
+  const plain = String(text).replace(/<[^>]+>/g, " ");
+  const parts = (plain.match(/[^.!?]+[.!?]*/g) || [plain]).map(p => p.trim()).filter(Boolean);
+  parts.forEach((p, i) => {
+    const s = new SpeechSynthesisUtterance(p);
+    s.lang = "en-US";
+    s.rate = 0.9; // أبطأ قليلاً ليفهم الطالب
+    if (i === parts.length - 1) s.onend = () => { if (speakingText === text) stopSpeak(); };
+    speechSynthesis.speak(s);
+  });
+}
+// يتوقف الصوت إذا خرج الطالب من التطبيق أو أغلق الشاشة
+document.addEventListener("visibilitychange", () => { if (document.hidden) stopSpeak(); });
 // النسبة المئوية تُكتب من اليسار حتى تظهر 50% وليس %50
 function pct(n) { return `<bdi dir="ltr">${n}%</bdi>`; }
 function bar(p) { return `<div class="bar"><span style="width:${p}%"></span></div>`; }
 
 // إعداد رأس الصفحة وتمييز زر الشريط السفلي
 function setPage(text, navPage, backTo) {
+  stopSpeak(); // يتوقف الصوت عند الانتقال لصفحة ثانية
   title.textContent = text;
   back.style.display = backTo ? "block" : "none";
   back.onclick = backTo;
@@ -189,7 +209,7 @@ function showReading(u, content) {
       const div = document.createElement("div");
       div.className = "card row reading";
       div.innerHTML = `<p class="en">${text}</p><button class="speak" title="استمع">🔊</button>`;
-      div.querySelector(".speak").onclick = () => speak(text);
+      div.querySelector(".speak").onclick = e => speak(text, e.currentTarget);
       content.appendChild(div);
     });
   });
@@ -204,7 +224,7 @@ function showWords(u, content) {
       <button class="speak" title="استمع">🔊</button>
       <div class="en" style="flex:1"><b>${w.en}</b> ${progress.known[w.en] ? "✅" : ""}</div>
       <div class="muted">${w.ar}</div>`;
-    div.querySelector(".speak").onclick = () => speak(w.en);
+    div.querySelector(".speak").onclick = e => speak(w.en, e.currentTarget);
     content.appendChild(div);
   });
 }
