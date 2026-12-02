@@ -101,18 +101,18 @@ onAuthStateChanged(auth, async user => {
     } else if (d.device !== DEVICE) {
       entered = false;
       localStorage.removeItem(CACHE_KEY);
-      return showMessage("🔒", "هذا الحساب مفتوح على جهاز ثاني، وكل حساب يشتغل على جهاز واحد فقط.<br>إذا غيّرت تلفونك، اطلب من الأستاذ «فك ربط الجهاز».", user);
+      return showMessage(ic("lock", 40), "هذا الحساب مفتوح على جهاز ثاني، وكل حساب يشتغل على جهاز واحد فقط.<br>إذا غيّرت تلفونك، اطلب من الأستاذ «فك ربط الجهاز».", user);
     }
     if (d.status === "approved") {
       if (!entered) enterBook(user, d);
     } else if (d.status === "blocked") {
       entered = false;
       localStorage.removeItem(CACHE_KEY);
-      showMessage("⛔", "تم إيقاف حسابك. راجع الأستاذ.", user);
+      showMessage(ic("ban", 40), "تم إيقاف حسابك. راجع الأستاذ.", user);
     } else {
       showMessage("⏳", "تم إرسال طلبك. انتظر موافقة الأستاذ، وسيُفتح الكتاب تلقائياً.", user);
     }
-  }, err => showMessage("⚠️", "تعذّر الاتصال. تأكد من الإنترنت ثم أعد فتح التطبيق.<br><small>" + esc(err.code) + "</small>", user));
+  }, err => showMessage(ic("alert", 40), "تعذّر الاتصال. تأكد من الإنترنت ثم أعد فتح التطبيق.<br><small>" + esc(err.code) + "</small>", user));
 });
 
 // =====================================================
@@ -217,7 +217,7 @@ function showRegister(user) {
 function showMessage(icon, text, user) {
   screen(`
     <div class="card center">
-      <div class="big">${icon}</div>
+      <div class="empty-ic big-ic">${icon}</div>
       <p>${text}</p>
       <p class="muted en">${esc(shown(user.email))}</p>
       <button class="secondary" id="out">تسجيل الخروج</button>
@@ -231,6 +231,8 @@ function showMessage(icon, text, user) {
 // =====================================================
 async function enterBook(user, data) {
   entered = true;
+  // الاسم الأول للترحيب في الصفحة الرئيسية
+  EB.firstName = String((data && data.name) || user.displayName || "").trim().split(/\s+/)[0] || "";
   screen(`<div class="card center">⏳ جارٍ تحميل الكتاب…</div>`);
   EB.setUnits(await loadUnits());
 
@@ -293,7 +295,7 @@ EB.showTeacher = async function showTeacher() {
     </select>
     <div id="list">${list.length ? "" : `<div class="card muted center">لا يوجد طلاب هنا.</div>`}</div>
     <div class="card">
-      <h2>➕ إضافة طالب</h2>
+      <h2>${ic("plus")} إضافة طالب</h2>
       <p class="muted">تسوّي للطالب اسم مستخدم ورقم سري وتعطيه إياهم. الحساب يُقبل مباشرة.</p>
       <label>الاسم الثلاثي</label>
       <input class="field" id="nName" maxlength="60">
@@ -306,17 +308,17 @@ EB.showTeacher = async function showTeacher() {
       <input class="field en" id="nUser" dir="ltr" autocapitalize="none" maxlength="30">
       <label>الرقم السري (6 على الأقل)</label>
       <input class="field en" id="nPass" dir="ltr" maxlength="30">
-      <button class="secondary" id="nGen" style="font-size:13px">🎲 رقم سري عشوائي</button>
+      <button class="secondary" id="nGen" style="font-size:13px">${ic("dice")} رقم سري عشوائي</button>
       <button class="primary" id="nAdd">إضافة الطالب</button>
       <p id="nMsg"></p>
     </div>
     <div class="card">
-      <h2>📤 رفع محتوى الكتاب</h2>
+      <h2>${ic("upload")} رفع محتوى الكتاب</h2>
       <p class="muted">اختر ملف <b>units.js</b> من حاسوبك. سيصل المحتوى الجديد لكل الطلاب المقبولين.</p>
       <input type="file" id="file" accept=".js,.txt" class="field">
       <p id="upmsg"></p>
     </div>
-    <button class="secondary" id="out">🚪 تسجيل الخروج</button>`;
+    <button class="secondary" id="out">${ic("logout")} تسجيل الخروج</button>`;
 
   app.querySelectorAll("[data-f]").forEach(b => b.onclick = () => { filter = b.dataset.f; showTeacher(); });
   app.querySelector("#sec").onchange = e => { sectionFilter = e.target.value; showTeacher(); };
@@ -338,10 +340,10 @@ EB.showTeacher = async function showTeacher() {
       ${s.status === "approved" ? `<div class="muted">الدرجات: ${scores}</div>` : ""}
       ${s.sullam ? `<div class="muted">سُلّم الإنجليزية: ${Number(s.sullam.xp) || 0} نقطة · ${Object.values(s.sullam.words || {}).filter(n => n >= 2).length} كلمة متقنة</div>` : ""}
       <div class="small-btns">
-        ${s.status !== "approved" ? `<button class="ok" data-a="approved">✅ قبول</button>` : ""}
-        ${s.status !== "blocked"  ? `<button class="stop" data-a="blocked">⛔ إيقاف</button>` : ""}
-        ${s.device ? `<button class="grey" data-a="unlink">🔓 فك ربط الجهاز</button>` : ""}
-        <button class="grey" data-a="delete">🗑 حذف</button>
+        ${s.status !== "approved" ? `<button class="ok" data-a="approved">${ic("check")} قبول</button>` : ""}
+        ${s.status !== "blocked"  ? `<button class="stop" data-a="blocked">${ic("ban")} إيقاف</button>` : ""}
+        ${s.device ? `<button class="grey" data-a="unlink">${ic("unlock")} فك ربط الجهاز</button>` : ""}
+        <button class="grey" data-a="delete">${ic("trash")} حذف</button>
       </div>`;
     div.querySelectorAll("[data-a]").forEach(b => b.onclick = async () => {
       const a = b.dataset.a;
@@ -382,7 +384,7 @@ async function addStudent() {
     filter = "approved";
     await EB.showTeacher();
     app.querySelector("#nMsg").innerHTML = `<div class="card center">
-      ✅ تمت إضافة <b>${esc(name)}</b><br>
+      ${ic("check")} تمت إضافة <b>${esc(name)}</b><br>
       اسم المستخدم: <b class="en">${esc(user)}</b><br>
       الرقم السري: <b class="en">${esc(pass)}</b><br>
       <small class="muted">اكتبهم وأعطهم للطالب. الرقم السري ما ينحفظ بالتطبيق.</small></div>`;
@@ -409,7 +411,7 @@ async function uploadUnits(file) {
     }
     EB.setUnits(units);
     localStorage.setItem(CACHE_KEY, JSON.stringify(units));
-    msg.innerHTML = `<div class="ok" style="padding:10px;border-radius:10px">✅ تم رفع ${units.length} وحدات.</div>`;
+    msg.innerHTML = `<div class="ok" style="padding:10px;border-radius:10px">${ic("check")} تم رفع ${units.length} وحدات.</div>`;
   } catch (e) {
     msg.innerHTML = `<div class="error">تعذّر الرفع: ${esc(e.message || e.code)}</div>`;
   }

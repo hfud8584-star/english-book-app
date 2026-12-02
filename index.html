@@ -125,10 +125,9 @@
     }
     .unit .info { flex: 1; min-width: 0; }
     .unit .info b { font-size: 16px; }
-    .unit::after { content: "‹"; color: #cfc6b4; font-size: 26px; line-height: 1; }
+    .unit .chev { width: 20px; height: 20px; color: #c4b99f; flex-shrink: 0; }
     .locked { opacity: .55; cursor: default; }
     .locked .num { background: #ebe5d8; color: #a59d8d; box-shadow: none; border: none; }
-    .locked::after { content: ""; }
     .badge { background: #f3e7c4; color: #7a5f1f; font-size: 11.5px; padding: 2px 9px; border-radius: 99px; font-weight: 600; }
 
     /* ----- تبويبات الوحدة ----- */
@@ -224,6 +223,68 @@
     .stop { background: #f8ecea; color: var(--bad); }
     .grey { background: #efeadf; color: var(--muted); }
     .error { background: #f8ecea; color: var(--bad); padding: 11px 14px; border-radius: 12px; font-size: 14px; }
+    /* ----- الأيقونات الداخلية ----- */
+    .ic { width: 1.15em; height: 1.15em; vertical-align: -0.22em; flex-shrink: 0; }
+    .primary .ic, .secondary .ic, .small-btns .ic { margin-inline-end: 6px; }
+    .primary, .secondary { display: flex; align-items: center; justify-content: center; }
+    h2 .ic { color: var(--accent); margin-inline-end: 4px; }
+    .tabs button { display: inline-flex; flex-direction: column; align-items: center; gap: 3px; }
+    .tabs button .ic { width: 19px; height: 19px; }
+    .tabs button.active .ic { color: var(--accent); }
+    .speak { display: grid; place-items: center; }
+    .speak .ic { width: 19px; height: 19px; }
+    .speak.playing, #say.playing { background: var(--main); color: var(--accent); }
+    .known { color: var(--good); }
+    .arrow { color: var(--accent); display: grid; place-items: center; }
+    .empty-ic {
+      width: 68px; height: 68px; border-radius: 20px; margin: 4px auto 10px;
+      display: grid; place-items: center; background: var(--light); color: #9a7b35;
+    }
+    .big-ic { background: var(--grad); color: var(--gold-2); width: 76px; height: 76px; border-radius: 22px; }
+    .unit .muted .ic { width: 14px; height: 14px; }
+    /* ----- لمسات احترافية ----- */
+    .eyebrow { font-size: 11.5px; font-weight: 700; letter-spacing: .6px; color: var(--accent); text-transform: uppercase; margin-bottom: 4px; }
+    .hero-row { display: flex; align-items: center; gap: 16px; }
+    .ring { position: relative; flex-shrink: 0; }
+    .ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+    .ring circle { fill: none; }
+    .ring-bg { stroke: rgba(201,165,78,.18); }
+    .ring-fg { stroke: var(--accent); stroke-linecap: round; transition: stroke-dashoffset .8s ease; }
+    .ring span { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 1px; font: 800 20px/1 "Inter", sans-serif; direction: ltr; }
+    .ring span small { font-size: .55em; font-weight: 700; opacity: .7; }
+    .hero .ring span { color: #fff; }
+    .card:not(.hero):not(.unit-banner) .ring span { color: var(--text); }
+    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 14px; }
+    .stat { background: var(--card); border: 1px solid rgba(232,226,214,.8); border-radius: 16px; padding: 12px 10px; text-align: center; box-shadow: var(--shadow); }
+    .stat b { display: block; font: 800 20px/1.2 "Inter", sans-serif; color: var(--text); }
+    .stat b small { font-size: .6em; color: var(--muted); font-weight: 600; }
+    .stat span { font-size: 11.5px; color: var(--muted); font-weight: 500; }
+    .sect-h { display: flex; justify-content: space-between; align-items: baseline; margin: 18px 2px 10px; }
+    .sect-h h2 { margin: 0; }
+    .title-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .pct { font: 700 13px/1 "Inter", sans-serif; color: #9a7b35; }
+    .pill { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; font-weight: 600; color: var(--muted); background: #efeadf; padding: 3px 9px; border-radius: 99px; }
+    .pill .ic { width: 12px; height: 12px; }
+    .pill.gold { background: #f3e7c4; color: #7a5f1f; }
+    .unit-banner { display: flex; align-items: center; gap: 14px; background: var(--grad); color: #fff; border: none; border-bottom: 2px solid var(--accent); }
+    .unit-banner h2 { color: #fff; margin: 0 0 4px; font-size: 19px; }
+    .unit-banner .muted { color: rgba(255,255,255,.7); }
+    .unit-banner .ring span { color: #fff; font-size: 15px; }
+    .unit-banner .en { text-align: right; }
+    .option { display: flex; align-items: center; gap: 12px; }
+    .option .letter {
+      width: 30px; height: 30px; border-radius: 9px; flex-shrink: 0; display: grid; place-items: center;
+      background: var(--light); color: #9a7b35; font: 700 13px/1 "Inter", sans-serif;
+    }
+    .option.correct .letter { background: var(--good); color: #fff; }
+    .option.wrong .letter { background: var(--bad); color: #fff; }
+    .result { text-align: center; padding: 24px 16px; }
+    .result .ring { margin: 0 auto; }
+    .mini-stats { display: flex; gap: 10px; margin-top: 12px; }
+    .mini-stats > div { flex: 1; background: #f7f3ea; border-radius: 12px; padding: 9px 10px; font-size: 13px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+    .mini-stats b { color: var(--text); }
+    .mini-stats span { color: var(--accent); display: grid; }
+    .unit .num .ic { width: 24px; height: 24px; }
   </style>
 </head>
 <body>
@@ -258,9 +319,10 @@
       const box = document.getElementById("install");
       if (!box || document.getElementById("sullam-card")) return;
       box.insertAdjacentHTML("afterend", `<a id="sullam-card" href="sullam.html" class="card unit" style="text-decoration:none;color:inherit">
-        <span class="num en">Aa</span>
-        <span class="info"><b>سُلّم الإنجليزية</b>
-          <div class="muted">مفردات وبطاقات واختبارات وقواعد · 13 وحدة</div></span></a>`);
+        <span class="num">${window.ic ? ic("words", 24) : "Aa"}</span>
+        <span class="info"><span class="title-row"><b>سُلّم الإنجليزية</b><span class="pill gold">جديد</span></span>
+          <div class="muted">مفردات وبطاقات واختبارات وقواعد · 13 وحدة</div></span>
+        <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 6-6 6 6 6"/></svg></a>`);
     }).observe(document.getElementById("app"), { childList: true });
   </script>
 </body>
