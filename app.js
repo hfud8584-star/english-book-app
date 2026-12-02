@@ -82,7 +82,7 @@ function setPage(text, navPage, backTo) {
 //  الصفحة الرئيسية
 // =====================================================
 function showHome() {
-  setPage("English Book · 6th Science", "home");
+  setPage("AJ English", "home");
   const p = totalPercent();
   if (!UNITS.length) {
     app.innerHTML = `<div class="card">لم يُرفع محتوى الكتاب بعد. سيظهر هنا عندما يرفعه الأستاذ.</div>`;
