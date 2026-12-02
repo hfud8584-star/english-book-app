@@ -26,9 +26,12 @@ service cloud.firestore {
       allow create: if signedIn() && request.auth.uid == uid
                     && request.resource.data.status == "pending";
       // الطالب يعدّل تقدّمه فقط، ولا يستطيع تغيير حالته أو شعبته
+      // ولا يغيّر الجهاز المربوط بحسابه (يربطه أول مرة فقط، والأستاذ وحده يفكّ الربط)
       allow update: if isTeacher() || (signedIn() && request.auth.uid == uid
                     && request.resource.data.status == resource.data.status
-                    && request.resource.data.section == resource.data.section);
+                    && request.resource.data.section == resource.data.section
+                    && (!("device" in resource.data)
+                        || request.resource.data.device == resource.data.device));
       allow delete: if isTeacher();
     }
 
@@ -36,6 +39,24 @@ service cloud.firestore {
     match /content/{unit} {
       allow read:  if isTeacher() || approved();
       allow write: if isTeacher();
+    }
+
+    // نسخة احتياطية من الدروس والتمارين (lessons / exercises)
+    match /lessons/{id} {
+      allow read:  if isTeacher() || approved();
+      allow write: if isTeacher();
+    }
+    match /exercises/{id} {
+      allow read:  if isTeacher() || approved();
+      allow write: if isTeacher();
+    }
+
+    // الدرجات: الطالب يرى درجته فقط، والأستاذ يرى الجميع
+    match /results/{resultId} {
+      allow read:   if isTeacher()
+                    || (signedIn() && resource.data.userId == request.auth.uid);
+      allow create: if approved() && request.resource.data.userId == request.auth.uid;
+      allow update, delete: if isTeacher();
     }
   }
 }

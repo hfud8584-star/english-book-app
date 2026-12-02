@@ -60,7 +60,7 @@ const shown = e => String(e ?? "").replace("@users.english-book.app", "");
 // شاشة بدون الشريط السفلي (للدخول والانتظار)
 function screen(html) {
   nav.style.display = "none";
-  EB.setPage("English Book · 6th Science", null);
+  EB.setPage("AJ English", null);
   app.innerHTML = html;
 }
 
@@ -122,7 +122,8 @@ function showLogin() {
   screen(`
     <div class="card center">
       <div class="big">📘</div>
-      <h2>English Book · 6th Science</h2>
+      <h2>AJ English</h2>
+      <p class="muted" style="font-size:12px;margin-top:-6px">تصميم الأستاذ أحمد العلي</p>
       <p class="muted">ادخل باسم المستخدم والرقم السري اللي أعطاك إياهم الأستاذ.</p>
 
       <label>اسم المستخدم أو الإيميل</label>
