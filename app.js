@@ -270,7 +270,7 @@ function showHome() {
     node.innerHTML = `${state === "current" ? `<div class="bubble">${pc ? "تابع" : "ابدأ"}</div>` : ""}
       <button class="dot" ${u.locked ? "disabled" : ""}>${ring(pc, 84, 6)}
         <span class="face">${state === "done" ? ic("check", 30) : u.locked ? ic("lock", 26) : `<b class="en">${u.number}</b>`}</span></button>
-      <div class="lbl"><b class="en">Unit ${u.number}</b><span class="en">${u.name}</span></div>`;
+      <div class="lbl"><b class="en">Unit ${u.number}</b>${u.name ? `<span class="en">${u.name}</span>` : ""}</div>`;
     if (!u.locked) node.querySelector(".dot").onclick = () => showUnit(u, "reading");
     path.appendChild(node);
   });
@@ -288,8 +288,8 @@ const TABS = [
 function showUnit(u, tab) {
   setPage("Unit " + u.number, "home", showHome);
   app.innerHTML = `<div class="card unit-banner">
-      <div style="flex:1;min-width:0"><div class="eyebrow en">UNIT ${u.number}</div>
-      <h2 class="en">${u.name}</h2>
+      <div style="flex:1;min-width:0">${u.name ? `<div class="eyebrow en">UNIT ${u.number}</div>` : ""}
+      <h2 class="en">${u.name || "Unit " + u.number}</h2>
       <div class="muted">${u.words.length} كلمة · ${u.quiz.length} سؤال</div></div>
       ${ring(unitPercent(u), 62, 6)}</div>` + '<div class="tabs">' + TABS.map(([id, label, icon]) =>
     `<button class="${id === tab ? "active" : ""}" data-tab="${id}">${ic(icon)}${label}</button>`
@@ -411,6 +411,8 @@ function showVideo(u, content) {
 }
 
 function showSummary(u, content) {
+  const items = (u.summary || []).filter(s => !(u.explain && s.startsWith("<div")));
+  if (!items.length) { content.innerHTML = `<div class="card center muted">لا يوجد ملخص لهذه الوحدة.</div>`; return; }
   content.innerHTML = `<div class="card en"><h2>Summary</h2>
     <ul>${u.summary.filter(s => !(u.explain && s.startsWith("<div"))).map(s => `<li style="margin-bottom:10px;line-height:1.6">${s}</li>`).join("")}</ul></div>`;
 }
@@ -547,7 +549,7 @@ function showProgress() {
       const known = u.words.filter(w => progress.known[w.en]).length;
       const quiz = progress.quiz[u.number];
       return `<div class="card">
-        <div class="title-row"><b>Unit ${u.number} <span class="muted en">· ${u.name}</span></b><span class="pct en">${unitPercent(u)}%</span></div>
+        <div class="title-row"><b>Unit ${u.number}${u.name ? ` <span class="muted en">· ${u.name}</span>` : ""}</b><span class="pct en">${unitPercent(u)}%</span></div>
         ${bar(unitPercent(u))}
         <div class="mini-stats">
           <div><span>${ic("quiz")}</span>أعلى درجة: <b>${quiz === undefined ? "—" : pct(quiz)}</b></div>
