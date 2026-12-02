@@ -3,7 +3,7 @@
 //  مهم: كلما عدّلت ملفات التطبيق غيّر رقم النسخة (v3 → v4) ليصل التحديث للطلاب
 //  (محتوى الكتاب لا يحتاج ذلك؛ يأتي من Firebase)
 // =====================================================
-const VERSION = "english-book-v8";
+const VERSION = "english-book-v9";
 const FILES = ["./", "index.html", "sullam.html", "app.js", "auth.js", "firebase-config.js",
                "manifest.json", "icon-192.png", "icon-512.png"];
 
@@ -22,7 +22,8 @@ self.addEventListener("activate", e => {
 // نحفظ فقط ملفات التطبيق ومكتبة Firebase، ولا نتدخل في اتصالات Firebase نفسها
 self.addEventListener("fetch", e => {
   const url = new URL(e.request.url);
-  const ours = url.origin === location.origin || url.hostname === "www.gstatic.com";
+  const ours = url.origin === location.origin || url.hostname === "www.gstatic.com" ||
+               url.hostname === "fonts.googleapis.com" || url.hostname === "fonts.gstatic.com";
   if (e.request.method !== "GET" || !ours) return;
   // جرّب الإنترنت أولاً (لأحدث نسخة)، وإذا لم يتوفر استعمل النسخة المحفوظة
   e.respondWith(

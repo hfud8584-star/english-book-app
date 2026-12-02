@@ -91,7 +91,8 @@ function showHome() {
   app.innerHTML = `
     <div class="card hero">
       <h2>أهلاً بك 👋</h2>
-      <div class="muted">إنجازك في الكتاب: ${pct(p)}</div>
+      <div class="muted">إنجازك في الكتاب</div>
+      <div class="en" style="font:800 34px/1.1 Inter,sans-serif;margin-top:6px;text-align:right">${pct(p)}</div>
       ${bar(p)}
     </div>
     <div id="install"></div>
