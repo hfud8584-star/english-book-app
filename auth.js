@@ -121,8 +121,8 @@ onAuthStateChanged(auth, async user => {
 function showLogin() {
   screen(`
     <div class="card center">
-      <div class="big">📘</div>
-      <h2>AJ English</h2>
+      <img class="logo big-logo" src="icon-192.png" alt="AJ English" style="display:block">
+      <h2 style="font-size:24px;margin-bottom:2px">AJ English</h2>
       <p class="muted" style="font-size:12px;margin-top:-6px">تصميم الأستاذ أحمد العلي</p>
       <p class="muted">ادخل باسم المستخدم والرقم السري اللي أعطاك إياهم الأستاذ.</p>
 

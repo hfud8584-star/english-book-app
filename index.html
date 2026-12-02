@@ -7,145 +7,223 @@
 
   <!-- ===== إعدادات التطبيق على الهاتف ===== -->
   <link rel="manifest" href="manifest.json">
-  <meta name="theme-color" content="#1f6f5c">
+  <meta name="theme-color" content="#ffffff">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="icon" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
 
   <!-- ===== CSS: الألوان والترتيب ===== -->
   <style>
+    /* ===== AJ English — تصميم احترافي ===== */
     :root {
-      --main: #1f6f5c;      /* اللون الرئيسي */
-      --main-dark: #17574a;
-      --light: #e8f3ef;     /* لون فاتح للخلفيات */
-      --text: #1d2b27;
-      --muted: #6b7c77;
-      --bg: #f7faf9;
-      --card: #ffffff;
-      --good: #2e8b57;
-      --bad: #c0392b;
+      --main: #2b2a28;        /* اللون الرئيسي (أسود) */
+      --main-2: #4a4740;      /* رمادي غامق للتدرّج */
+      --main-dark: #1f1e1c;
+      --accent: #c9a54e;      /* ذهبي */
+      --gold-2: #ead7a4;
+      --light: #f3ecdc;       /* خلفية فاتحة (كريمي) */
+      --text: #2d2a26;
+      --muted: #7a7468;
+      --line: #e8e2d6;
+      --bg: #f5f2ea;
+      --card: #fffdf8;
+      --good: #4f8a5b;
+      --bad: #b85450;
+      --radius: 18px;
+      --shadow: 0 1px 2px rgba(15,23,42,.04), 0 6px 20px rgba(15,23,42,.06);
+      --grad: linear-gradient(135deg, var(--main) 0%, var(--main-2) 100%);
     }
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html { -webkit-text-size-adjust: 100%; }
     body {
       margin: 0;
-      font-family: system-ui, "Segoe UI", Tahoma, sans-serif;
+      font-family: "IBM Plex Sans Arabic", "Inter", system-ui, "Segoe UI", Tahoma, sans-serif;
       background: var(--bg);
       color: var(--text);
-      padding-bottom: 76px; /* مكان الشريط السفلي */
+      padding-bottom: calc(84px + env(safe-area-inset-bottom));
+      -webkit-font-smoothing: antialiased;
     }
+    .en, .en * { font-family: "Inter", system-ui, "Segoe UI", sans-serif; }
     button { font: inherit; color: inherit; cursor: pointer; }
+    button:active { transform: scale(.98); }
+    a { color: var(--main); }
 
     /* ----- الشريط العلوي ----- */
     header {
-      background: var(--main); color: white;
-      padding: 14px 16px; display: flex; align-items: center; gap: 12px;
+      background: rgba(255,255,255,.85);
+      backdrop-filter: saturate(180%) blur(14px); -webkit-backdrop-filter: saturate(180%) blur(14px);
+      border-bottom: 1px solid var(--line);
+      padding: 12px 16px; padding-top: calc(12px + env(safe-area-inset-top));
+      display: flex; align-items: center; gap: 12px;
       position: sticky; top: 0; z-index: 5;
     }
-    header h1 { font-size: 19px; margin: 0; flex: 1; }
-    #back { background: none; border: none; color: white; font-size: 22px; display: none; }
+    .logo {
+      width: 40px; height: 40px; border-radius: 12px; flex-shrink: 0;
+      background: var(--grad); color: var(--accent);
+      border: 1px solid rgba(201,165,78,.45);
+      display: grid; place-items: center;
+      font: 800 16px/1 "Inter", sans-serif; letter-spacing: -.5px;
+      box-shadow: 0 4px 12px rgba(0,0,0,.35);
+    }
+    img.logo { background: #111; border: none; object-fit: cover; }
+    .logo.big-logo { width: 76px; height: 76px; border-radius: 22px; font-size: 30px; margin: 4px auto 14px; }
+    header h1 { font-size: 18px; margin: 0; font-weight: 700; letter-spacing: -.2px; }
+    .credit { font-size: 11.5px; color: var(--muted); margin-top: 1px; }
+    #back {
+      background: var(--light); border: none; color: var(--main);
+      width: 38px; height: 38px; border-radius: 12px; font-size: 18px; display: none; flex-shrink: 0;
+    }
 
-    main { max-width: 640px; margin: 0 auto; padding: 16px; }
-    h2 { font-size: 18px; margin: 6px 0 12px; }
+    main { max-width: 640px; margin: 0 auto; padding: 18px 16px; }
+    h2 { font-size: 17px; font-weight: 700; margin: 8px 2px 12px; letter-spacing: -.2px; }
+    h3 { font-weight: 600; }
 
     /* ----- البطاقات ----- */
     .card {
-      background: var(--card); border-radius: 14px; padding: 16px;
-      margin-bottom: 12px; box-shadow: 0 1px 4px rgba(0,0,0,.08);
+      background: var(--card); border-radius: var(--radius); padding: 16px;
+      margin-bottom: 12px; box-shadow: var(--shadow); border: 1px solid rgba(226,232,240,.7);
     }
-    .en { direction: ltr; text-align: left; }   /* النص الإنكليزي من اليسار */
-    .muted { color: var(--muted); font-size: 14px; }
+    .en { direction: ltr; text-align: left; }
+    .muted { color: var(--muted); font-size: 13.5px; }
 
     /* ----- بطاقة الترحيب ----- */
-    .hero { background: linear-gradient(135deg, var(--main), var(--main-dark)); color: white; }
-    .hero .muted { color: #cfe7df; }
-    .bar { height: 8px; background: var(--light); border-radius: 8px; overflow: hidden; margin-top: 8px; }
-    .bar span { display: block; height: 100%; background: var(--good); border-radius: 8px; }
-    .hero .bar { background: rgba(255,255,255,.25); }
-    .hero .bar span { background: white; }
+    .hero {
+      background: var(--grad); color: white; border: none; padding: 20px;
+      position: relative; overflow: hidden;
+      box-shadow: 0 10px 30px rgba(0,0,0,.28);
+    }
+    .hero::after {
+      content: ""; position: absolute; width: 180px; height: 180px; border-radius: 50%;
+      background: rgba(255,255,255,.08); left: -50px; top: -70px;
+    }
+    .hero::before {
+      content: ""; position: absolute; width: 120px; height: 120px; border-radius: 50%;
+      background: rgba(255,255,255,.06); left: 60px; bottom: -60px;
+    }
+    .hero h2 { margin: 0 0 4px; font-size: 20px; color: var(--gold-2); }
+    .hero .muted { color: rgba(255,255,255,.8); font-size: 14px; }
+    .bar { height: 8px; background: var(--light); border-radius: 99px; overflow: hidden; margin-top: 10px; }
+    .bar span { display: block; height: 100%; background: linear-gradient(90deg, #a88a42, var(--accent)); border-radius: 99px; transition: width .6s ease; }
+    .hero .bar { background: rgba(255,255,255,.22); height: 10px; margin-top: 14px; }
+    .hero .bar span { background: linear-gradient(90deg, var(--gold-2), var(--accent)); }
+    .hero { border-bottom: 2px solid var(--accent); }
 
     /* ----- قائمة الوحدات ----- */
-    .unit { display: flex; align-items: center; gap: 14px; border: none; width: 100%; text-align: right; }
-    .unit .num {
-      background: var(--light); color: var(--main); flex-shrink: 0;
-      width: 46px; height: 46px; border-radius: 12px;
-      display: grid; place-items: center; font-weight: bold; font-size: 18px;
+    .unit {
+      display: flex; align-items: center; gap: 14px; width: 100%; text-align: right;
+      transition: transform .15s ease, box-shadow .15s ease;
     }
-    .unit .info { flex: 1; }
-    .locked { opacity: .5; cursor: default; }
-    .badge { background: #fff4d6; color: #8a6d1a; font-size: 12px; padding: 2px 8px; border-radius: 8px; }
+    .unit:hover { box-shadow: 0 2px 4px rgba(15,23,42,.05), 0 12px 28px rgba(15,23,42,.09); }
+    .unit .num {
+      background: var(--grad); color: var(--accent); flex-shrink: 0;
+      width: 50px; height: 50px; border-radius: 15px;
+      display: grid; place-items: center; font: 700 19px/1 "Inter", sans-serif;
+      box-shadow: 0 4px 10px rgba(0,0,0,.22);
+    }
+    .unit .info { flex: 1; min-width: 0; }
+    .unit .info b { font-size: 16px; }
+    .unit::after { content: "‹"; color: #cfc6b4; font-size: 26px; line-height: 1; }
+    .locked { opacity: .55; cursor: default; }
+    .locked .num { background: #ebe5d8; color: #a59d8d; box-shadow: none; border: none; }
+    .locked::after { content: ""; }
+    .badge { background: #f3e7c4; color: #7a5f1f; font-size: 11.5px; padding: 2px 9px; border-radius: 99px; font-weight: 600; }
 
     /* ----- تبويبات الوحدة ----- */
-    .tabs { display: flex; gap: 6px; margin-bottom: 12px; overflow-x: auto; }
-    .tabs button {
-      flex: 1; min-width: 64px; padding: 10px 6px; border: none; border-radius: 10px;
-      background: var(--light); color: var(--main); font-weight: 600; font-size: 14px;
+    .tabs {
+      display: flex; gap: 4px; margin-bottom: 14px; overflow-x: auto; scrollbar-width: none;
+      background: #ecebe6; padding: 4px; border-radius: 14px;
     }
-    .tabs button.active { background: var(--main); color: white; }
+    .tabs::-webkit-scrollbar { display: none; }
+    .tabs button {
+      flex: 1; min-width: 70px; padding: 9px 8px; border: none; border-radius: 11px;
+      background: transparent; color: var(--muted); font-weight: 600; font-size: 13.5px; white-space: nowrap;
+      transition: background .15s, color .15s;
+    }
+    .tabs button.active { background: #fff; color: var(--main); box-shadow: 0 1px 3px rgba(15,23,42,.12); }
 
     /* ----- القراءة والكلمات ----- */
-    .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
-    .row b { font-size: 18px; }
+    .row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+    .row b { font-size: 17px; }
     .speak {
-      background: var(--light); border: none; border-radius: 50%; flex-shrink: 0;
-      width: 40px; height: 40px; font-size: 16px;
+      background: var(--light); color: var(--main); border: none; border-radius: 12px; flex-shrink: 0;
+      width: 42px; height: 42px; font-size: 16px;
     }
-    .reading p { line-height: 1.7; margin: 0; }
+    .reading p { line-height: 1.8; margin: 0; font-size: 16px; }
 
     /* ----- الاختبار ----- */
     .option {
-      display: block; width: 100%; padding: 12px; margin: 6px 0; border-radius: 10px;
-      border: 2px solid var(--light); background: white; text-align: left; direction: ltr;
+      display: block; width: 100%; padding: 14px 16px; margin: 8px 0; border-radius: 14px;
+      border: 1.5px solid var(--line); background: white; text-align: left; direction: ltr;
+      font-weight: 500; transition: border-color .15s, background .15s;
     }
-    .option.correct { border-color: var(--good); background: #e6f4ec; }
-    .option.wrong   { border-color: var(--bad);  background: #fbeaea; }
-    .score { text-align: center; font-size: 30px; font-weight: bold; color: var(--main); margin: 8px 0; }
-    .primary {
-      background: var(--main); color: white; border: none;
-      padding: 13px; border-radius: 10px; width: 100%; font-weight: 600; margin-top: 8px;
+    .option:hover { border-color: #e9d9a6; background: #fffdf7; }
+    .option.correct { border-color: var(--good); background: #eef5ee; color: #3d6b47; }
+    .option.wrong   { border-color: var(--bad);  background: #f8ecea; color: #8e3d3a; }
+    .score {
+      text-align: center; font: 800 40px/1.2 "Inter", sans-serif; margin: 8px 0;
+      background: linear-gradient(135deg, var(--main), #a88a42); -webkit-background-clip: text; background-clip: text; color: transparent;
     }
-    .secondary {
-      background: var(--light); color: var(--main); border: none;
-      padding: 13px; border-radius: 10px; width: 100%; font-weight: 600; margin-top: 8px;
+    .primary, .secondary {
+      display: block; border: none; padding: 14px; border-radius: 14px; width: 100%;
+      font-weight: 700; margin-top: 10px; font-size: 15px; transition: filter .15s;
     }
-    .two { display: flex; gap: 8px; }
+    .primary { background: var(--grad); color: var(--gold-2); box-shadow: 0 6px 16px rgba(0,0,0,.25); }
+    .primary:hover { filter: brightness(1.06); }
+    .secondary { background: var(--light); color: var(--main); }
+    .two { display: flex; gap: 10px; }
 
-    /* ----- بطاقات المراجعة (تنقلب عند اللمس) ----- */
+    /* ----- بطاقات المراجعة ----- */
     .flash {
-      min-height: 190px; display: grid; place-items: center; text-align: center;
-      font-size: 28px; font-weight: bold; border: none; width: 100%;
+      min-height: 220px; display: grid; place-items: center; text-align: center;
+      font-size: 30px; font-weight: 700; width: 100%;
+      background: linear-gradient(180deg, #fff, #fbf8ef);
     }
     .flash small { display: block; font-size: 13px; font-weight: normal; color: var(--muted); margin-top: 10px; }
 
     /* ----- الفيديو ----- */
-    .video { width: 100%; aspect-ratio: 16/9; border: 0; border-radius: 10px; background: #000; }
+    .video { width: 100%; aspect-ratio: 16/9; border: 0; border-radius: 14px; background: #000; }
 
     /* ----- الشريط السفلي ----- */
     nav {
-      position: fixed; bottom: 0; left: 0; right: 0; background: white;
-      display: flex; border-top: 1px solid #e3ebe8; padding-bottom: env(safe-area-inset-bottom);
+      position: fixed; bottom: 0; left: 0; right: 0; z-index: 6;
+      background: rgba(255,255,255,.92);
+      backdrop-filter: saturate(180%) blur(14px); -webkit-backdrop-filter: saturate(180%) blur(14px);
+      display: flex; justify-content: center; border-top: 1px solid var(--line);
+      padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
     }
     nav button {
-      flex: 1; border: none; background: none; padding: 8px 0 10px;
-      font-size: 12px; color: var(--muted);
+      flex: 1; max-width: 140px; border: none; background: none; padding: 4px 0 2px;
+      font-size: 11.5px; font-weight: 600; color: #a59d8d;
+      display: flex; flex-direction: column; align-items: center; gap: 3px;
     }
-    nav button span { display: block; font-size: 22px; }
-    nav button.active { color: var(--main); font-weight: 700; }
+    nav button svg {
+      width: 24px; height: 24px; padding: 4px 18px; box-sizing: content-box; border-radius: 99px;
+      transition: background .2s;
+    }
+    nav button.active { color: var(--main); }
+    nav button.active svg { background: var(--light); color: #9a7b35; }
 
     /* ----- تسجيل الدخول ولوحة الأستاذ ----- */
+    label { font-size: 13.5px; font-weight: 600; color: #4a453d; display: block; text-align: right; }
     .field {
-      display: block; width: 100%; padding: 12px; margin: 6px 0 12px;
-      border: 2px solid var(--light); border-radius: 10px; font: inherit; background: white;
+      display: block; width: 100%; padding: 13px 14px; margin: 6px 0 14px;
+      border: 1.5px solid var(--line); border-radius: 14px; font: inherit; background: #fffdf8;
+      transition: border-color .15s, box-shadow .15s; outline: none;
     }
+    .field:focus { border-color: var(--main); box-shadow: 0 0 0 4px rgba(201,165,78,.25); background: #fff; }
     .center { text-align: center; }
     .big { font-size: 46px; }
     .small-btns { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
     .small-btns button {
-      flex: 1; padding: 9px; border: none; border-radius: 9px; font-weight: 600; font-size: 14px;
+      flex: 1; padding: 9px; border: none; border-radius: 11px; font-weight: 600; font-size: 13.5px;
     }
-    .ok   { background: #e6f4ec; color: var(--good); }
-    .stop { background: #fbeaea; color: var(--bad); }
-    .grey { background: #eef1f0; color: var(--muted); }
-    .error { background: #fbeaea; color: var(--bad); padding: 10px; border-radius: 10px; }
+    .ok   { background: #eef5ee; color: var(--good); }
+    .stop { background: #f8ecea; color: var(--bad); }
+    .grey { background: #efeadf; color: var(--muted); }
+    .error { background: #f8ecea; color: var(--bad); padding: 11px 14px; border-radius: 12px; font-size: 14px; }
   </style>
 </head>
 <body>
@@ -153,20 +231,21 @@
   <!-- ===== HTML: هيكل الصفحة ===== -->
   <header>
     <button id="back" aria-label="رجوع">→</button>
-    <div style="flex:1">
+    <img class="logo" src="icon-192.png" alt="AJ English">
+    <div style="flex:1;min-width:0">
       <h1 id="title">AJ English</h1>
-      <div style="font-size:12px;opacity:.85">تصميم الأستاذ أحمد العلي</div>
+      <div class="credit">تصميم الأستاذ أحمد العلي</div>
     </div>
   </header>
 
   <main id="app"><div class="card center">⏳ جارٍ التحميل…</div></main>
 
   <nav style="display:none">
-    <button data-page="home"><span>🏠</span>الرئيسية</button>
-    <button data-page="review"><span>🃏</span>مراجعة</button>
-    <button data-page="progress"><span>📊</span>تقدّمي</button>
+    <button data-page="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>الرئيسية</button>
+    <button data-page="review"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="14" height="15" rx="2"/><path d="M7 3h12a2 2 0 0 1 2 2v12"/></svg>مراجعة</button>
+    <button data-page="progress"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>تقدّمي</button>
     <!-- يظهر للأستاذ فقط -->
-    <button data-page="teacher" style="display:none"><span>👨‍🏫</span>الطلاب</button>
+    <button data-page="teacher" style="display:none"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18.5 20a6.5 6.5 0 0 0-3-5.5"/></svg>الطلاب</button>
   </nav>
 
   <!-- ===== JavaScript ===== -->
