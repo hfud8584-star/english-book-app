@@ -285,6 +285,57 @@
     .mini-stats b { color: var(--text); }
     .mini-stats span { color: var(--accent); display: grid; }
     .unit .num .ic { width: 24px; height: 24px; }
+    /* ----- النقاط والسلسلة والطريق ----- */
+    #chips { display: flex; gap: 6px; }
+    .chip { display: inline-flex; align-items: center; gap: 4px; padding: 5px 9px; border-radius: 99px; background: var(--light); font-size: 13px; }
+    .chip .ic { width: 16px; height: 16px; }
+    .chip b { font: 700 13px/1 "Inter", sans-serif; }
+    .fire { color: #d9822b; } .fire.off { color: #b9b1a1; }
+    .xp { color: #b8912a; } .goal { color: var(--good); }
+    .stat i { display: block; margin-bottom: 4px; } .stat i .ic { width: 22px; height: 22px; }
+    .goal-card .bar span { background: linear-gradient(90deg, #6aa577, var(--good)); }
+    .path { display: flex; flex-direction: column; align-items: center; gap: 46px; padding: 30px 0 24px; }
+    .node { display: flex; flex-direction: column; align-items: center; gap: 6px; position: relative; }
+    .node .dot { position: relative; border: none; background: none; padding: 0; width: 84px; height: 84px; }
+    .node .dot .ring { position: absolute; inset: 0; }
+    .node .dot .ring span { display: none; }
+    .node .face {
+      position: absolute; inset: 9px; border-radius: 50%; display: grid; place-items: center;
+      background: var(--grad); color: var(--accent); box-shadow: 0 5px 0 #141311, 0 8px 18px rgba(0,0,0,.18);
+      font: 800 24px/1 "Inter", sans-serif;
+    }
+    .node .dot:active .face { transform: translateY(3px); box-shadow: 0 2px 0 #141311; }
+    .node.done .face { background: linear-gradient(135deg, #d8b860, #b8912a); color: #fff; box-shadow: 0 5px 0 #8a6d24, 0 8px 18px rgba(184,145,42,.3); }
+    .node.locked .face { background: #e6e0d3; color: #aaa192; box-shadow: 0 5px 0 #cfc7b6; }
+    .node.locked .ring-fg { display: none; }
+    .node.current .face { animation: pulse 1.8s ease-in-out infinite; }
+    @keyframes pulse { 50% { box-shadow: 0 5px 0 #141311, 0 0 0 10px rgba(201,165,78,.22); } }
+    .node .lbl { text-align: center; line-height: 1.25; }
+    .node .lbl b { display: block; font-size: 14px; }
+    .node .lbl span { font-size: 12px; color: var(--muted); }
+    .bubble {
+      position: absolute; top: -34px; background: var(--card); border: 1.5px solid var(--line); color: #9a7b35;
+      font-weight: 700; font-size: 13px; padding: 5px 14px; border-radius: 12px; box-shadow: var(--shadow);
+      animation: bob 1.6s ease-in-out infinite; white-space: nowrap;
+    }
+    .bubble::after { content: ""; position: absolute; bottom: -7px; left: 50%; margin-left: -6px; border: 6px solid transparent; border-top-color: var(--card); border-bottom: 0; }
+    @keyframes bob { 50% { transform: translateY(-4px); } }
+    .sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; transform: translateY(100%); transition: transform .25s ease; }
+    .sheet.show { transform: none; }
+    .sheet-in { max-width: 640px; margin: 0 auto; padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); }
+    .sheet.good { background: #e3efe2; color: #3d6b47; border-top: 2px solid #b9d6b9; }
+    .sheet.bad  { background: #f6e4e1; color: #8e3d3a; border-top: 2px solid #e6c2bd; }
+    .sheet-t { display: flex; align-items: center; gap: 12px; font-size: 15px; }
+    .sheet-ic { width: 44px; height: 44px; border-radius: 50%; background: #fff; display: grid; place-items: center; flex-shrink: 0; }
+    .sheet-ic .ic { width: 24px; height: 24px; stroke-width: 3; }
+    .sheet-t b { font-size: 18px; }
+    .sheet.good .primary { background: var(--good); color: #fff; box-shadow: 0 4px 0 #3d6b47; }
+    .sheet.bad .primary  { background: var(--bad); color: #fff; box-shadow: 0 4px 0 #8e3d3a; }
+    .reward { display: flex; gap: 10px; margin-top: 16px; }
+    .reward > div { flex: 1; background: #f7f3ea; border-radius: 14px; padding: 10px; }
+    .reward i { display: block; } .reward b { display: block; font: 800 20px/1.2 "Inter", sans-serif; }
+    .reward span { font-size: 12px; color: var(--muted); }
+    .confetti { position: fixed; inset: 0; pointer-events: none; z-index: 30; }
   </style>
 </head>
 <body>
@@ -297,6 +348,7 @@
       <h1 id="title">AJ English</h1>
       <div class="credit">تصميم الأستاذ أحمد العلي</div>
     </div>
+    <div id="chips" style="display:none"></div>
   </header>
 
   <main id="app"><div class="card center">⏳ جارٍ التحميل…</div></main>

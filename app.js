@@ -63,6 +63,10 @@ const ICON_PATHS = {
   plus:   '<path d="M12 5v14M5 12h14"/>',
   dice:   '<rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1"/><circle cx="15.5" cy="15.5" r="1"/><circle cx="12" cy="12" r="1"/>',
   upload: '<path d="M12 15V3M7 8l5-5 5 5"/><path d="M5 21h14"/>',
+  flame:  '<path d="M12 2c1 3.5 5 5.5 5 10.5A5 5 0 0 1 7 12.5C7 10 8.5 8.5 9.5 7.5 9.5 10 11 11 12 11c0-3-1.5-5.5 0-9z"/><path d="M12 21a2.5 2.5 0 0 1-2.5-2.5c0-1.6 1.5-2.5 2.5-4 1 1.5 2.5 2.4 2.5 4A2.5 2.5 0 0 1 12 21z"/>',
+  bolt:   '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
+  target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
+  play:   '<path d="M7 4v16l13-8z"/>',
   trash:  '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-13M9 7V4h6v3"/>'
 };
 function ic(name, size) {
@@ -70,6 +74,81 @@ function ic(name, size) {
   return `<svg class="ic"${st} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON_PATHS[name] || ""}</svg>`;
 }
 window.ic = ic;
+
+// =====================================================
+//  النقاط (XP) وسلسلة الأيام والهدف اليومي — مثل تطبيقات تعلّم اللغات
+// =====================================================
+const DAILY_GOAL = 50;                       // هدف اليوم بالنقاط
+const XP = { correct: 10, lessonDone: 20, wordKnown: 5 };
+const today = () => new Date().toLocaleDateString("en-CA");          // مثل 2026-12-02
+const dayDiff = (a, b) => Math.round((new Date(b) - new Date(a)) / 864e5);
+function game() {
+  progress.xp = progress.xp || 0;
+  progress.streak = progress.streak || { count: 0, last: "", best: 0 };
+  if (!progress.daily || progress.daily.date !== today()) progress.daily = { date: today(), xp: 0 };
+  return progress;
+}
+// السلسلة تبقى إذا درس الطالب اليوم أو أمس، وتصير صفراً إذا غاب يوماً كاملاً
+function streakNow() {
+  const st = game().streak;
+  return st.last && dayDiff(st.last, today()) <= 1 ? st.count : 0;
+}
+function addXP(n) {
+  const g = game(), t = today(), st = g.streak;
+  g.xp += n; g.daily.xp += n;
+  let newDay = false;
+  if (st.last !== t) {
+    st.count = st.last && dayDiff(st.last, t) === 1 ? st.count + 1 : 1;
+    st.last = t; st.best = Math.max(st.best || 0, st.count); newDay = true;
+  }
+  save(); updateChips();
+  return newDay;
+}
+// الشارات الصغيرة أعلى الشاشة: السلسلة والنقاط
+function updateChips(show) {
+  const box = document.getElementById("chips");
+  if (!box) return;
+  if (show !== undefined) box.style.display = show ? "" : "none";
+  game();
+  box.innerHTML = `<span class="chip fire ${streakNow() ? "" : "off"}">${ic("flame")}<b class="en">${streakNow()}</b></span>
+    <span class="chip xp">${ic("bolt")}<b class="en">${progress.xp}</b></span>`;
+}
+
+// ---------- أصوات قصيرة (بدون ملفات) ----------
+let audioCtx = null;
+function sfx(kind) {
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const notes = kind === "good" ? [660, 880] : kind === "win" ? [523, 659, 784, 1047] : [220, 180];
+    notes.forEach((f, i) => {
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      const t = audioCtx.currentTime + i * (kind === "win" ? 0.11 : 0.09);
+      o.type = kind === "bad" ? "triangle" : "sine"; o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.18, t + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
+      o.connect(g).connect(audioCtx.destination); o.start(t); o.stop(t + 0.25);
+    });
+  } catch (e) {}
+}
+
+// ---------- احتفال (قصاصات ملوّنة) ----------
+function confetti() {
+  const c = document.createElement("canvas");
+  c.className = "confetti"; document.body.appendChild(c);
+  const x = c.getContext("2d"), W = c.width = innerWidth, H = c.height = innerHeight;
+  const colors = ["#c9a54e", "#ead7a4", "#2b2a28", "#4f8a5b", "#ffffff"];
+  const ps = Array.from({ length: 120 }, () => ({
+    x: W / 2 + (Math.random() - .5) * 80, y: H * .35, r: 3 + Math.random() * 4,
+    vx: (Math.random() - .5) * 12, vy: -6 - Math.random() * 9, a: Math.random() * 6,
+    c: colors[Math.random() * colors.length | 0] }));
+  let f = 0;
+  (function draw() {
+    x.clearRect(0, 0, W, H);
+    ps.forEach(p => { p.vy += .35; p.x += p.vx; p.y += p.vy; p.a += .2;
+      x.save(); x.translate(p.x, p.y); x.rotate(p.a); x.fillStyle = p.c; x.fillRect(-p.r, -p.r / 2, p.r * 2, p.r); x.restore(); });
+    if (++f < 110) requestAnimationFrame(draw); else c.remove();
+  })();
+}
 
 // ---------- أدوات صغيرة ----------
 // النطق: الضغطة الأولى تشغّل الصوت، والضغطة الثانية على نفس الزر توقفه
@@ -131,6 +210,7 @@ function bar(p) { return `<div class="bar"><span style="width:${p}%"></span></di
 // إعداد رأس الصفحة وتمييز زر الشريط السفلي
 function setPage(text, navPage, backTo) {
   stopSpeak(); // يتوقف الصوت عند الانتقال لصفحة ثانية
+  updateChips(!!navPage && navPage !== "teacher");
   title.textContent = text;
   back.style.display = backTo ? "block" : "none";
   back.onclick = backTo;
@@ -149,11 +229,9 @@ function showHome() {
     app.innerHTML = `<div class="card">لم يُرفع محتوى الكتاب بعد. سيظهر هنا عندما يرفعه الأستاذ.</div>`;
     return;
   }
-  const open = openUnits();
-  const allWords = open.reduce((n, u) => n + u.words.length, 0);
-  const known = open.reduce((n, u) => n + u.words.filter(w => progress.known[w.en]).length, 0);
-  const scores = Object.values(progress.quiz);
-  const best = scores.length ? Math.max(...scores) : 0;
+  game();
+  const goal = Math.min(100, Math.round(progress.daily.xp / DAILY_GOAL * 100));
+  const streak = streakNow();
   app.innerHTML = `
     <div class="card hero hero-row">
       <div style="flex:1;min-width:0">
@@ -164,26 +242,37 @@ function showHome() {
       ${ring(p)}
     </div>
     <div class="stats">
-      <div class="stat"><b class="en">${open.length}</b><span>وحدات مفتوحة</span></div>
-      <div class="stat"><b class="en">${known}<small>/${allWords}</small></b><span>كلمات محفوظة</span></div>
-      <div class="stat"><b class="en">${best}<small>%</small></b><span>أفضل اختبار</span></div>
+      <div class="stat"><i class="fire ${streak ? "" : "off"}">${ic("flame")}</i><b class="en">${streak}</b><span>أيام متتالية</span></div>
+      <div class="stat"><i class="xp">${ic("bolt")}</i><b class="en">${progress.xp}</b><span>مجموع النقاط</span></div>
+      <div class="stat"><i class="goal">${ic("target")}</i><b class="en">${Math.min(progress.daily.xp, DAILY_GOAL)}<small>/${DAILY_GOAL}</small></b><span>هدف اليوم</span></div>
+    </div>
+    <div class="card goal-card">
+      <div class="title-row"><b>${goal >= 100 ? "أكملت هدف اليوم!" : "هدف اليوم"}</b><span class="pct en">${goal}%</span></div>
+      ${bar(goal)}
+      <div class="muted" style="margin-top:8px">${goal >= 100 ? "رائع، حافظت على سلسلتك. ارجع باچر حتى تكبر." :
+        streak ? `لا تكسر سلسلة <bdi>${streak}</bdi> أيام. كل إجابة صحيحة = <bdi>${XP.correct}</bdi> نقاط.` :
+        `ابدأ سلسلتك اليوم. كل إجابة صحيحة = <bdi>${XP.correct}</bdi> نقاط.`}</div>
     </div>
     <div id="install"></div>
-    <div class="sect-h"><h2>الوحدات</h2><span class="muted">${UNITS.length} وحدات</span></div>`;
+    <div class="sect-h"><h2>طريق التعلّم</h2><span class="muted">${UNITS.length} وحدات</span></div>
+    <div class="path" id="path"></div>`;
 
-  UNITS.forEach(u => {
-    const btn = document.createElement("button");
-    btn.className = "card unit" + (u.locked ? " locked" : "");
-    btn.innerHTML = `
-      <span class="num">${u.number}</span>
-      <span class="info">
-        <span class="title-row"><b>Unit ${u.number}</b> ${u.demo ? '<span class="badge">تجريبي</span>' : ""}
-          ${u.locked ? `<span class="pill">${ic("lock")} قريباً</span>` : `<span class="pct en">${unitPercent(u)}%</span>`}</span>
-        <div class="muted en">${u.name}</div>
-        ${u.locked ? "" : bar(unitPercent(u))}
-      </span>${u.locked ? "" : CHEV}`;
-    if (!u.locked) btn.onclick = () => showUnit(u, "reading");
-    app.appendChild(btn);
+  // طريق الوحدات: الوحدة الحالية (أول وحدة لم تكتمل) تظهر بارزة
+  const path = document.getElementById("path");
+  const current = UNITS.find(u => !u.locked && unitPercent(u) < 80);
+  const SHIFT = [0, 56, 84, 56, 0, -56, -84, -56];
+  UNITS.forEach((u, k) => {
+    const pc = u.locked ? 0 : unitPercent(u);
+    const state = u.locked ? "locked" : u === current ? "current" : pc >= 80 ? "done" : "open";
+    const node = document.createElement("div");
+    node.className = "node " + state;
+    node.style.transform = `translateX(${SHIFT[k % SHIFT.length]}px)`;
+    node.innerHTML = `${state === "current" ? `<div class="bubble">${pc ? "تابع" : "ابدأ"}</div>` : ""}
+      <button class="dot" ${u.locked ? "disabled" : ""}>${ring(pc, 84, 6)}
+        <span class="face">${state === "done" ? ic("check", 30) : u.locked ? ic("lock", 26) : `<b class="en">${u.number}</b>`}</span></button>
+      <div class="lbl"><b class="en">Unit ${u.number}</b><span class="en">${u.name}</span></div>`;
+    if (!u.locked) node.querySelector(".dot").onclick = () => showUnit(u, "reading");
+    path.appendChild(node);
   });
   showInstallButton();
 }
@@ -332,8 +421,21 @@ function showSummary(u, content) {
 // lesson = رقم الدرس لاختبار درس واحد، أو فارغ لاختبار الوحدة كاملة
 function startQuiz(u, content, lesson) {
   const questions = lesson ? u.quiz.filter(q => q.lesson === lesson) : u.quiz;
-  let i = 0, score = 0;
+  let i = 0, score = 0, gained = 0;
   const mistakes = [];
+  // شريط النتيجة أسفل الشاشة بعد كل إجابة (أخضر للصحيح، أحمر للخطأ)
+  function sheet(ok, answer, onNext) {
+    const el = document.createElement("div");
+    el.className = "sheet " + (ok ? "good" : "bad");
+    el.innerHTML = `<div class="sheet-in"><div class="sheet-t"><span class="sheet-ic">${ic(ok ? "check" : "x")}</span>
+      <div><b>${ok ? ["أحسنت!", "ممتاز!", "صح!", "رائع!"][Math.random() * 4 | 0] : "الإجابة الصحيحة:"}</b>
+      <div class="en" dir="ltr" style="text-align:right">${ok ? `+${XP.correct} XP` : ""}</div></div></div>
+      <button class="primary">متابعة</button></div>`;
+    if (!ok) el.querySelector(".en").textContent = answer;
+    document.body.appendChild(el);
+    requestAnimationFrame(() => el.classList.add("show"));
+    el.querySelector("button").onclick = () => { el.remove(); onNext(); };
+  }
 
   function next() {
     if (i === questions.length) return finish();
@@ -351,9 +453,10 @@ function startQuiz(u, content, lesson) {
       b.onclick = () => {
         card.querySelectorAll(".option").forEach(o => o.disabled = true);
         card.querySelectorAll(".option")[item.answer].classList.add("correct");
-        if (k === item.answer) score++;
-        else { b.classList.add("wrong"); mistakes.push(item); }
-        setTimeout(() => { i++; next(); }, 900);
+        const ok = k === item.answer;
+        if (ok) { score++; gained += XP.correct; addXP(XP.correct); sfx("good"); }
+        else { b.classList.add("wrong"); mistakes.push(item); sfx("bad"); }
+        sheet(ok, item.options[item.answer], () => { i++; next(); });
       };
       card.appendChild(b);
     });
@@ -361,6 +464,7 @@ function startQuiz(u, content, lesson) {
 
   function finish() {
     const percent = Math.round(score / questions.length * 100);
+    if (percent >= 50) { gained += XP.lessonDone; addXP(XP.lessonDone); confetti(); sfx("win"); }
     if (lesson) {
       // درجة الدرس تُحفظ وحدها، ولا تغيّر درجة الوحدة
       progress.lessonQuiz = progress.lessonQuiz || {};
@@ -371,7 +475,11 @@ function startQuiz(u, content, lesson) {
     content.innerHTML = `<div class="card result">
       ${ring(percent, 110, 10)}
       <h2 style="margin:12px 0 2px">${msg}</h2>
-      <div class="muted">أجبت على <bdi>${score}</bdi> من <bdi>${questions.length}</bdi> أسئلة بشكل صحيح</div></div>` +
+      <div class="muted">أجبت على <bdi>${score}</bdi> من <bdi>${questions.length}</bdi> أسئلة بشكل صحيح</div>
+      <div class="reward">
+        <div><i class="xp">${ic("bolt")}</i><b class="en">+${gained}</b><span>نقاط</span></div>
+        <div><i class="fire">${ic("flame")}</i><b class="en">${streakNow()}</b><span>أيام متتالية</span></div>
+      </div></div>` +
       (mistakes.length ? `<h2>الأسئلة التي أخطأت فيها</h2>` + mistakes.map(m =>
         `<div class="card en"><div>${m.q}</div><b style="color:var(--good)">${ic("check")} ${m.options[m.answer]}</b></div>`
       ).join("") : "") +
@@ -420,7 +528,8 @@ function showReview() {
     app.querySelector("#no").onclick  = () => mark(w, false);
   }
   function mark(w, known) {
-    if (known) progress.known[w.en] = true; else delete progress.known[w.en];
+    if (known && !progress.known[w.en]) { progress.known[w.en] = true; addXP(XP.wordKnown); sfx("good"); }
+    else if (!known) delete progress.known[w.en];
     save(); i++; flipped = false; draw();
   }
   draw();
@@ -497,6 +606,11 @@ const EB = window.EB = {
     for (const [n, score] of Object.entries(remote.quiz || {}))
       progress.quiz[n] = Math.max(score, progress.quiz[n] || 0);
     Object.assign(progress.known, remote.known || {});
+    progress.xp = Math.max(progress.xp || 0, remote.xp || 0);
+    if (remote.streak && (!progress.streak || (remote.streak.last || "") > (progress.streak.last || "")))
+      progress.streak = remote.streak;
+    if (remote.daily && remote.daily.date === today() && (!progress.daily || progress.daily.date !== today() || remote.daily.xp > progress.daily.xp))
+      progress.daily = remote.daily;
     progress.lessonQuiz = progress.lessonQuiz || {};
     for (const [k, score] of Object.entries(remote.lessonQuiz || {}))
       progress.lessonQuiz[k] = Math.max(score, progress.lessonQuiz[k] || 0);
