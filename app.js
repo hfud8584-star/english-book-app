@@ -67,6 +67,10 @@ const ICON_PATHS = {
   bolt:   '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
   target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
   play:   '<path d="M7 4v16l13-8z"/>',
+  pages:  '<path d="M4 4.5A1.5 1.5 0 0 1 5.5 3H11v18H5.5A1.5 1.5 0 0 1 4 19.5z"/><path d="M20 4.5A1.5 1.5 0 0 0 18.5 3H13v18h5.5a1.5 1.5 0 0 0 1.5-1.5z"/><path d="M7 7h1.5M7 10h1.5M15.5 7H17M15.5 10H17"/>',
+  prev:   '<path d="m9 6 6 6-6 6"/>',
+  next:   '<path d="m15 6-6 6 6 6"/>',
+  zoom:   '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5M11 8v6M8 11h6"/>',
   trash:  '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-13M9 7V4h6v3"/>'
 };
 function ic(name, size) {
@@ -271,7 +275,7 @@ function showHome() {
       <button class="dot" ${u.locked ? "disabled" : ""}>${ring(pc, 84, 6)}
         <span class="face">${state === "done" ? ic("check", 30) : u.locked ? ic("lock", 26) : `<b class="en">${u.number}</b>`}</span></button>
       <div class="lbl"><b class="en">Unit ${u.number}</b>${u.name ? `<span class="en">${u.name}</span>` : ""}</div>`;
-    if (!u.locked) node.querySelector(".dot").onclick = () => showUnit(u, "reading");
+    if (!u.locked) node.querySelector(".dot").onclick = () => showUnit(u, "book");
     path.appendChild(node);
   });
   showInstallButton();
@@ -281,7 +285,7 @@ function showHome() {
 //  صفحة الوحدة مع التبويبات
 // =====================================================
 const TABS = [
-  ["reading", "قراءة", "book"], ["explain", "شرح", "teach"], ["words", "كلمات", "words"],
+  ["book", "الكتاب", "pages"], ["reading", "قراءة", "book"], ["explain", "شرح", "teach"], ["words", "كلمات", "words"],
   ["video", "فيديو", "video"], ["quiz", "اختبار", "quiz"], ["summary", "ملخص", "notes"]
 ];
 
@@ -298,6 +302,7 @@ function showUnit(u, tab) {
     b.onclick = () => showUnit(u, b.dataset.tab));
 
   const content = document.getElementById("content");
+  if (tab === "book")    showBook(u, content);
   if (tab === "reading") showReading(u, content);
   if (tab === "explain") showExplain(u, content);
   if (tab === "words")   showWords(u, content);
@@ -415,6 +420,56 @@ function showSummary(u, content) {
   if (!items.length) { content.innerHTML = `<div class="card center muted">لا يوجد ملخص لهذه الوحدة.</div>`; return; }
   content.innerHTML = `<div class="card en"><h2>Summary</h2>
     <ul>${u.summary.filter(s => !(u.explain && s.startsWith("<div"))).map(s => `<li style="margin-bottom:10px;line-height:1.6">${s}</li>`).join("")}</ul></div>`;
+}
+
+// =====================================================
+//  الكتاب الملوّن: صفحات كتاب الطالب كما هي
+// =====================================================
+let bookIndex = null;
+const bookPos = {};                 // آخر صفحة فتحها الطالب في كل وحدة
+async function showBook(u, content) {
+  content.innerHTML = `<div class="card center muted">جارٍ تحميل الكتاب…</div>`;
+  try { bookIndex = bookIndex || (EB.loadBookIndex ? await EB.loadBookIndex() : {}); }
+  catch (e) { content.innerHTML = `<div class="card center muted">تعذّر تحميل الكتاب. تأكد من الإنترنت.</div>`; return; }
+  const total = bookIndex[u.number] || 0;
+  if (!total) { content.innerHTML = `<div class="card center muted">صفحات هذه الوحدة لم تُرفع بعد.</div>`; return; }
+  let n = Math.min(bookPos[u.number] || 1, total), zoom = false;
+  content.innerHTML = `
+    <div class="book-bar">
+      <button class="secondary" id="bPrev">${ic("prev")}</button>
+      <span class="book-count en"><b id="bN">1</b> / ${total}</span>
+      <button class="secondary" id="bNext">${ic("next")}</button>
+      <button class="secondary" id="bZoom">${ic("zoom")}</button>
+    </div>
+    <div class="book-page" id="bBox"><div class="book-loading muted">جارٍ تحميل الصفحة…</div><img id="bImg" alt=""></div>
+    <div class="muted center" style="margin-top:8px">اسحب الصفحة يميناً أو يساراً للتقليب</div>`;
+  const img = content.querySelector("#bImg"), box = content.querySelector("#bBox");
+  async function go(k) {
+    n = Math.max(1, Math.min(total, k)); bookPos[u.number] = n;
+    content.querySelector("#bN").textContent = n;
+    content.querySelector("#bPrev").disabled = n === 1;
+    content.querySelector("#bNext").disabled = n === total;
+    box.classList.add("loading");
+    try {
+      const src = await EB.loadBookPage(u.number, n);
+      if (bookPos[u.number] !== n) return;           // الطالب قلّب لصفحة ثانية أثناء التحميل
+      img.src = src || ""; box.classList.remove("loading");
+      box.scrollTo(0, 0);
+      if (n < total) EB.loadBookPage(u.number, n + 1).catch(() => {});   // تجهيز الصفحة التالية
+    } catch (e) { box.querySelector(".book-loading").textContent = "تعذّر تحميل الصفحة."; }
+  }
+  // في الكتاب العربي: السهم الأيمن = السابقة، والأيسر = التالية
+  content.querySelector("#bPrev").onclick = () => go(n - 1);
+  content.querySelector("#bNext").onclick = () => go(n + 1);
+  content.querySelector("#bZoom").onclick = () => { zoom = !zoom; box.classList.toggle("zoom", zoom); };
+  let sx = null, sy = null;
+  box.addEventListener("touchstart", e => { if (e.touches.length === 1) { sx = e.touches[0].clientX; sy = e.touches[0].clientY; } }, { passive: true });
+  box.addEventListener("touchend", e => {
+    if (sx === null || zoom) return;
+    const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy; sx = null;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) go(dx < 0 ? n + 1 : n - 1);
+  }, { passive: true });
+  go(n);
 }
 
 // =====================================================

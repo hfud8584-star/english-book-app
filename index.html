@@ -336,6 +336,19 @@
     .reward i { display: block; } .reward b { display: block; font: 800 20px/1.2 "Inter", sans-serif; }
     .reward span { font-size: 12px; color: var(--muted); }
     .confetti { position: fixed; inset: 0; pointer-events: none; z-index: 30; }
+    /* ----- الكتاب الملوّن ----- */
+    .book-bar { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+    .book-bar .secondary { width: auto; margin: 0; padding: 10px 14px; }
+    .book-bar .secondary .ic { margin: 0; }
+    .book-bar .secondary:disabled { opacity: .4; }
+    .book-count { flex: 1; text-align: center; font: 600 15px/1 "Inter", sans-serif; color: var(--muted); }
+    .book-count b { color: var(--text); }
+    .book-page { direction: ltr; position: relative; background: #fff; border-radius: 14px; box-shadow: var(--shadow); overflow: auto; min-height: 300px; }
+    .book-page img { display: block; width: 100%; height: auto; }
+    .book-page.zoom img { width: 200%; max-width: none; }
+    .book-loading { position: absolute; inset: 0; display: none; place-items: center; }
+    .book-page.loading .book-loading { display: grid; }
+    .book-page.loading img { opacity: .25; }
   </style>
 </head>
 <body>
