@@ -51,6 +51,12 @@ service cloud.firestore {
       allow write: if isTeacher();
     }
 
+    // صفحات الكتاب الملوّن: يقرؤها المقبولون فقط، ويرفعها الأستاذ فقط
+    match /bookPages/{id} {
+      allow read:  if isTeacher() || approved();
+      allow write: if isTeacher();
+    }
+
     // الدرجات: الطالب يرى درجته فقط، والأستاذ يرى الجميع
     match /results/{resultId} {
       allow read:   if isTeacher()

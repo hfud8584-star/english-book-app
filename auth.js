@@ -15,7 +15,8 @@ import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup,
          createUserWithEmailAndPassword }
          from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { initializeFirestore, getFirestore, persistentLocalCache, doc, getDoc, setDoc, updateDoc,
-         deleteDoc, onSnapshot, collection, getDocs, serverTimestamp, deleteField }
+         deleteDoc, onSnapshot, collection, getDocs, serverTimestamp, deleteField,
+         getDocFromCache }
          from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const app = document.getElementById("app");
@@ -318,12 +319,19 @@ EB.showTeacher = async function showTeacher() {
       <input type="file" id="file" accept=".js,.txt" class="field">
       <p id="upmsg"></p>
     </div>
+    <div class="card">
+      <h2>${ic("pages")} رفع صفحات الكتاب الملوّن</h2>
+      <p class="muted">اختر ملف <b>book-pages.json</b>. الصفحات محمية ولا يراها إلا الطلاب المقبولون.</p>
+      <input type="file" id="bookfile" accept=".json" class="field">
+      <p id="bookmsg"></p>
+    </div>
     <button class="secondary" id="out">${ic("logout")} تسجيل الخروج</button>`;
 
   app.querySelectorAll("[data-f]").forEach(b => b.onclick = () => { filter = b.dataset.f; showTeacher(); });
   app.querySelector("#sec").onchange = e => { sectionFilter = e.target.value; showTeacher(); };
   app.querySelector("#out").onclick = EB.logout;
   app.querySelector("#file").onchange = e => uploadUnits(e.target.files[0]);
+  app.querySelector("#bookfile").onchange = e => uploadBookPages(e.target.files[0]);
   app.querySelector("#nGen").onclick = () =>
     app.querySelector("#nPass").value = String(Math.floor(100000 + Math.random() * 900000));
   app.querySelector("#nAdd").onclick = addStudent;
@@ -397,6 +405,39 @@ async function addStudent() {
   }
 }
 
+// ---------- صفحات الكتاب الملوّن (محمية: يقرؤها الطلاب المقبولون فقط) ----------
+async function cachedDoc(ref) {
+  try { const c = await getDocFromCache(ref); if (c.exists()) return c; } catch (e) {}
+  return getDoc(ref);
+}
+EB.loadBookIndex = async () => {
+  const d = await cachedDoc(doc(db, "bookPages", "index"));
+  return d.exists() ? d.data().units || {} : {};
+};
+EB.loadBookPage = async (unit, n) => {
+  const d = await cachedDoc(doc(db, "bookPages", `u${unit}-${String(n).padStart(2, "0")}`));
+  return d.exists() ? d.data().img : null;
+};
+
+// يرفع ملف book-pages.json (صور صفحات الكتاب) إلى Firebase
+async function uploadBookPages(file) {
+  const msg = app.querySelector("#bookmsg");
+  if (!file) return;
+  try {
+    const data = JSON.parse(await file.text());
+    if (!data.index || !Array.isArray(data.pages)) throw new Error("الملف ليس ملف صفحات الكتاب");
+    let k = 0;
+    for (const pg of data.pages) {
+      await setDoc(doc(db, "bookPages", pg.id), { unit: pg.unit, page: pg.page, img: pg.img });
+      msg.textContent = `⏳ جارٍ رفع الصفحات… ${++k} / ${data.pages.length}`;
+    }
+    await setDoc(doc(db, "bookPages", "index"), { units: data.index });
+    msg.innerHTML = `<div class="ok" style="padding:10px;border-radius:10px">${ic("check")} تم رفع ${data.pages.length} صفحة.</div>`;
+  } catch (e) {
+    msg.innerHTML = `<div class="error">تعذّر الرفع: ${esc(e.message || e.code)}</div>`;
+  }
+}
+
 // يقرأ ملف units.js ويرفع كل وحدة كمستند في Firebase
 async function uploadUnits(file) {
   const msg = app.querySelector("#upmsg");
@@ -409,8 +450,11 @@ async function uploadUnits(file) {
     for (const u of units) {
       await setDoc(doc(db, "content", "unit-" + u.number), { number: u.number, data: JSON.stringify(u) });
     }
-    EB.setUnits(units);
-    localStorage.setItem(CACHE_KEY, JSON.stringify(units));
+    // نعيد تحميل كل الوحدات (حتى لا تختفي الوحدات التي لم تكن في الملف)
+    const snap = await getDocs(collection(db, "content"));
+    const all = snap.docs.map(d => JSON.parse(d.data().data)).sort((a, b) => a.number - b.number);
+    EB.setUnits(all);
+    localStorage.setItem(CACHE_KEY, JSON.stringify(all));
     msg.innerHTML = `<div class="ok" style="padding:10px;border-radius:10px">${ic("check")} تم رفع ${units.length} وحدات.</div>`;
   } catch (e) {
     msg.innerHTML = `<div class="error">تعذّر الرفع: ${esc(e.message || e.code)}</div>`;
