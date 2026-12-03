@@ -427,6 +427,21 @@ function showSummary(u, content) {
 // =====================================================
 //  لوح الفقرة: قراءة الفقرة، ونطق أي كلمة، وترجمتها
 // =====================================================
+// ينظّف النص قبل قراءته: يحذف أرقام التمارين وحروف القوائم (1، 2، b، c…)
+// ويُبقي الأرقام الحقيقية مثل 2,800 km أو 200 people أو 2009
+const KEEP_AFTER = /^(km|kg|kilograms?|metres?|years?|yrs?|hours?|minutes?|seconds?|days?|nights?|weeks?|months?|people|times|%|percent|per|of|a\.m\.|p\.m\.|o’clock|o'clock|dinars?|pounds?|dollars?|students?|children|camps?|countries|locations|barrels)/i;
+function speechText(t) {
+  let w = String(t).replace(/\b(AB\s*[\dX]+\s*[–-]\s*[\dX]+|Lesson\s+\d+|Unit\s+\d+)\b/g, " ").split(/\s+/).filter(Boolean);
+  const isMark = (x, next) => /^\d{1,2}[.)]?$/.test(x) && !(next && (KEEP_AFTER.test(next) || /^[\d,.:]+$/.test(next)));
+  const marks = w.filter((x, i) => isMark(x, w[i + 1])).length;
+  w = w.filter((x, i) => {
+    if (/^[b-h][.)]?$/.test(x)) return false;                          // حروف القوائم b c d … (نترك a و I لأنها كلمات)
+    if (/^[A-F]$/.test(x) && w[i + 1] && /^[A-Z‘“]/.test(w[i + 1])) return false;   // عناوين الفقرات A B C
+    if (isMark(x, w[i + 1]) && (i === 0 || marks >= 2)) return false;  // رقم تمرين في البداية أو أرقام قائمة
+    return true;
+  });
+  return w.join(" ").replace(/\s+([,.;:!?])/g, "$1").trim();
+}
 function sayOnce(text, rate) {
   stopSpeak();
   const s = new SpeechSynthesisUtterance(text);
@@ -476,7 +491,7 @@ function openReader(text, hot) {
   requestAnimationFrame(() => el.classList.add("show"));
   const box = el.querySelector(".word-box"), trBox = el.querySelector(".reader-tr");
   el.querySelector(".x").onclick = () => { stopSpeak(); closeReader(); };
-  el.querySelector("#rPlay").onclick = () => speak(text, hot);
+  el.querySelector("#rPlay").onclick = () => speak(speechText(text), hot);
   el.querySelector("#rTr").onclick = async () => {
     trBox.hidden = false; trBox.textContent = "جارٍ الترجمة…";
     try { trBox.textContent = await translate(text.slice(0, 480)); }
@@ -496,7 +511,7 @@ function openReader(text, hot) {
     try { box.querySelector(".wb-ar").textContent = await translate(word); }
     catch (e) { box.querySelector(".wb-ar").textContent = "الترجمة تحتاج إنترنت."; }
   });
-  speak(text, hot);
+  speak(speechText(text), hot);
 }
 
 // =====================================================
