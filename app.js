@@ -216,6 +216,7 @@ function bar(p) { return `<div class="bar"><span style="width:${p}%"></span></di
 function setPage(text, navPage, backTo) {
   stopSpeak(); // يتوقف الصوت عند الانتقال لصفحة ثانية
   updateChips(!!navPage && navPage !== "teacher");
+  closeReader();
   title.textContent = text;
   back.style.display = backTo ? "block" : "none";
   back.onclick = backTo;
@@ -424,6 +425,81 @@ function showSummary(u, content) {
 }
 
 // =====================================================
+//  لوح الفقرة: قراءة الفقرة، ونطق أي كلمة، وترجمتها
+// =====================================================
+function sayOnce(text, rate) {
+  stopSpeak();
+  const s = new SpeechSynthesisUtterance(text);
+  s.lang = "en-US"; s.rate = rate || 0.85;
+  speechSynthesis.speak(s);
+}
+// القاموس: كلمات الوحدات أولاً (أدقّ)، ثم ترجمة من الإنترنت
+function unitDict() {
+  const d = {};
+  UNITS.forEach(u => (u.words || []).forEach(w => { d[w.en.toLowerCase()] = w.ar; }));
+  return d;
+}
+const TR_KEY = "aj-translations";
+let trCache = {};
+try { trCache = JSON.parse(localStorage.getItem(TR_KEY) || "{}"); } catch (e) {}
+async function translate(text) {
+  const key = text.toLowerCase().trim();
+  const d = unitDict();
+  const forms = [key, key.replace(/'s$|’s$/, ""), key.replace(/s$/, ""), key.replace(/es$/, ""),
+                 key.replace(/ed$/, ""), key.replace(/ed$/, "e"), key.replace(/ing$/, ""), key.replace(/ing$/, "e"), key.replace(/ies$/, "y")];
+  for (const f of forms) if (d[f]) return d[f];
+  if (trCache[key]) return trCache[key];
+  const r = await fetch("https://api.mymemory.translated.net/get?langpair=en|ar&q=" + encodeURIComponent(text));
+  const j = await r.json();
+  const ar = j && j.responseData && j.responseData.translatedText;
+  if (!ar || /MYMEMORY|QUERY LENGTH/i.test(ar)) throw new Error("no translation");
+  trCache[key] = ar;
+  try { localStorage.setItem(TR_KEY, JSON.stringify(trCache)); } catch (e) {}
+  return ar;
+}
+function closeReader() { const el = document.getElementById("reader"); if (el) el.remove(); }
+function openReader(text, hot) {
+  closeReader();
+  const el = document.createElement("div");
+  el.id = "reader"; el.className = "reader";
+  const words = text.split(/\s+/).map((w, i) => `<span class="w" data-i="${i}">${w.replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]))}</span>`).join(" ");
+  el.innerHTML = `<div class="reader-in">
+      <div class="reader-top"><b>اضغط على أي كلمة لتسمعها وتعرف معناها</b><button class="x" aria-label="إغلاق">${ic("x")}</button></div>
+      <div class="reader-text en">${words}</div>
+      <div class="word-box" hidden></div>
+      <div class="reader-tr" hidden></div>
+      <div class="reader-btns">
+        <button class="secondary" id="rPlay">${ic("volume")} اقرأ الفقرة</button>
+        <button class="secondary" id="rTr">${ic("words")} ترجم الفقرة</button>
+      </div></div>`;
+  document.body.appendChild(el);
+  requestAnimationFrame(() => el.classList.add("show"));
+  const box = el.querySelector(".word-box"), trBox = el.querySelector(".reader-tr");
+  el.querySelector(".x").onclick = () => { stopSpeak(); closeReader(); };
+  el.querySelector("#rPlay").onclick = () => speak(text, hot);
+  el.querySelector("#rTr").onclick = async () => {
+    trBox.hidden = false; trBox.textContent = "جارٍ الترجمة…";
+    try { trBox.textContent = await translate(text.slice(0, 480)); }
+    catch (e) { trBox.textContent = "الترجمة تحتاج إنترنت. حاول مرة ثانية."; }
+  };
+  el.querySelectorAll(".w").forEach(sp => sp.onclick = async () => {
+    el.querySelectorAll(".w.on").forEach(x => x.classList.remove("on"));
+    sp.classList.add("on");
+    const word = sp.textContent.replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9’']+$/g, "").replace(/[’']s$/, "");
+    if (!word) return;
+    sayOnce(word, 0.8);
+    box.hidden = false;
+    box.innerHTML = `<div class="wb-en en">${word}</div><div class="wb-ar">…</div>
+      <div class="wb-btns"><button class="secondary" data-r="0.8">${ic("volume")} أعد</button>
+      <button class="secondary" data-r="0.45">🐢 ببطء</button></div>`;
+    box.querySelectorAll("[data-r]").forEach(b => b.onclick = () => sayOnce(word, +b.dataset.r));
+    try { box.querySelector(".wb-ar").textContent = await translate(word); }
+    catch (e) { box.querySelector(".wb-ar").textContent = "الترجمة تحتاج إنترنت."; }
+  });
+  speak(text, hot);
+}
+
+// =====================================================
 //  الكتاب الملوّن: صفحات كتاب الطالب كما هي
 // =====================================================
 let bookIndex = null;
@@ -455,7 +531,7 @@ async function showBook(u, content) {
     try {
       const pg = await EB.loadBookPage(u.number, n);
       if (bookPos[u.number] !== n) return;           // الطالب قلّب لصفحة ثانية أثناء التحميل
-      stopSpeak();
+      stopSpeak(); closeReader();
       img.src = (pg && pg.img) || ""; box.classList.remove("loading");
       // فقرات قابلة للضغط فوق الصفحة: الضغط يقرأ الفقرة، والضغطة الثانية توقفها
       hots.innerHTML = "";
@@ -464,7 +540,11 @@ async function showBook(u, content) {
         h.className = "hot";
         h.style.cssText = `left:${b.x}%;top:${b.y}%;width:${b.w}%;height:${b.h}%`;
         h.setAttribute("aria-label", b.t);
-        h.onclick = () => speak(b.t, h);
+        h.onclick = () => {
+          // ضغطة ثانية على نفس الفقرة وهي تُقرأ = إيقاف وإغلاق اللوح
+          if (h.classList.contains("playing")) { stopSpeak(); closeReader(); return; }
+          openReader(b.t, h);
+        };
         hots.appendChild(h);
       });
       box.scrollTo(0, 0);
