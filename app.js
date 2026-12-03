@@ -160,6 +160,7 @@ function confetti() {
 let speakingText = "", speakingBtn = null, speakTimer = null, sawSpeaking = false;
 function setBtn(btn, playing) {
   if (!btn) return;
+  if (btn.classList.contains("hot")) { btn.classList.toggle("playing", playing); return; }
   const label = btn.dataset.label;
   btn.innerHTML = ic(playing ? "stop" : "volume") + (label ? " " + (playing ? "إيقاف" : label) : "");
   btn.classList.toggle("playing", playing);
@@ -441,9 +442,10 @@ async function showBook(u, content) {
       <button class="secondary" id="bNext">${ic("next")}</button>
       <button class="secondary" id="bZoom">${ic("zoom")}</button>
     </div>
-    <div class="book-page" id="bBox"><div class="book-loading muted">جارٍ تحميل الصفحة…</div><img id="bImg" alt=""></div>
-    <div class="muted center" style="margin-top:8px">اسحب الصفحة يميناً أو يساراً للتقليب</div>`;
-  const img = content.querySelector("#bImg"), box = content.querySelector("#bBox");
+    <div class="book-page" id="bBox"><div class="book-loading muted">جارٍ تحميل الصفحة…</div>
+      <div class="book-sheet" id="bSheet"><img id="bImg" alt=""><div class="hots" id="bHots"></div></div></div>
+    <div class="muted center" style="margin-top:8px">${ic("volume")} اضغط على أي فقرة لتسمعها · اسحب الصفحة للتقليب</div>`;
+  const img = content.querySelector("#bImg"), box = content.querySelector("#bBox"), hots = content.querySelector("#bHots");
   async function go(k) {
     n = Math.max(1, Math.min(total, k)); bookPos[u.number] = n;
     content.querySelector("#bN").textContent = n;
@@ -451,9 +453,20 @@ async function showBook(u, content) {
     content.querySelector("#bNext").disabled = n === total;
     box.classList.add("loading");
     try {
-      const src = await EB.loadBookPage(u.number, n);
+      const pg = await EB.loadBookPage(u.number, n);
       if (bookPos[u.number] !== n) return;           // الطالب قلّب لصفحة ثانية أثناء التحميل
-      img.src = src || ""; box.classList.remove("loading");
+      stopSpeak();
+      img.src = (pg && pg.img) || ""; box.classList.remove("loading");
+      // فقرات قابلة للضغط فوق الصفحة: الضغط يقرأ الفقرة، والضغطة الثانية توقفها
+      hots.innerHTML = "";
+      ((pg && pg.blocks) || []).forEach(b => {
+        const h = document.createElement("button");
+        h.className = "hot";
+        h.style.cssText = `left:${b.x}%;top:${b.y}%;width:${b.w}%;height:${b.h}%`;
+        h.setAttribute("aria-label", b.t);
+        h.onclick = () => speak(b.t, h);
+        hots.appendChild(h);
+      });
       box.scrollTo(0, 0);
       if (n < total) EB.loadBookPage(u.number, n + 1).catch(() => {});   // تجهيز الصفحة التالية
     } catch (e) { box.querySelector(".book-loading").textContent = "تعذّر تحميل الصفحة."; }

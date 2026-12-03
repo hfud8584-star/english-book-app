@@ -416,7 +416,7 @@ EB.loadBookIndex = async () => {
 };
 EB.loadBookPage = async (unit, n) => {
   const d = await cachedDoc(doc(db, "bookPages", `u${unit}-${String(n).padStart(2, "0")}`));
-  return d.exists() ? d.data().img : null;
+  return d.exists() ? { img: d.data().img, blocks: d.data().blocks || [] } : null;
 };
 
 // يرفع ملف book-pages.json (صور صفحات الكتاب) إلى Firebase
@@ -428,7 +428,7 @@ async function uploadBookPages(file) {
     if (!data.index || !Array.isArray(data.pages)) throw new Error("الملف ليس ملف صفحات الكتاب");
     let k = 0;
     for (const pg of data.pages) {
-      await setDoc(doc(db, "bookPages", pg.id), { unit: pg.unit, page: pg.page, img: pg.img });
+      await setDoc(doc(db, "bookPages", pg.id), { unit: pg.unit, page: pg.page, img: pg.img, blocks: pg.blocks || [] });
       msg.textContent = `⏳ جارٍ رفع الصفحات… ${++k} / ${data.pages.length}`;
     }
     await setDoc(doc(db, "bookPages", "index"), { units: data.index });

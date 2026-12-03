@@ -344,8 +344,13 @@
     .book-count { flex: 1; text-align: center; font: 600 15px/1 "Inter", sans-serif; color: var(--muted); }
     .book-count b { color: var(--text); }
     .book-page { direction: ltr; position: relative; background: #fff; border-radius: 14px; box-shadow: var(--shadow); overflow: auto; min-height: 300px; }
-    .book-page img { display: block; width: 100%; height: auto; }
-    .book-page.zoom img { width: 200%; max-width: none; }
+    .book-sheet { position: relative; width: 100%; }
+    .book-page.zoom .book-sheet { width: 200%; }
+    .book-sheet img { display: block; width: 100%; height: auto; }
+    .hots { position: absolute; inset: 0; }
+    .hot { position: absolute; padding: 0; margin: 0; border: none; background: transparent; border-radius: 4px; cursor: pointer; }
+    .hot:active { background: rgba(201,165,78,.18); }
+    .hot.playing { background: rgba(201,165,78,.28); outline: 2px solid rgba(201,165,78,.8); }
     .book-loading { position: absolute; inset: 0; display: none; place-items: center; }
     .book-page.loading .book-loading { display: grid; }
     .book-page.loading img { opacity: .25; }
