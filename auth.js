@@ -16,7 +16,7 @@ import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup,
          from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { initializeFirestore, getFirestore, persistentLocalCache, doc, getDoc, setDoc, updateDoc,
          deleteDoc, onSnapshot, collection, getDocs, serverTimestamp, deleteField,
-         getDocFromCache }
+         getDocFromCache, query, where }
          from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const app = document.getElementById("app");
@@ -313,6 +313,10 @@ EB.showTeacher = async function showTeacher() {
       <button class="primary" id="nAdd">إضافة الطالب</button>
       <p id="nMsg"></p>
     </div>
+    <button class="card unit" id="wrBtn" style="font:inherit;color:inherit">
+      <span class="num">${ic("teach", 24)}</span>
+      <span class="info"><span class="title-row"><b>كتابات الطلاب</b><span class="pill gold" id="wrCount">…</span></span>
+        <div class="muted">تمارين الكتابة من «سُلّم الإنجليزية» تنتظر تصحيحك</div></span></button>
     <div class="card">
       <h2>${ic("upload")} رفع محتوى الكتاب</h2>
       <p class="muted">اختر ملف <b>units.js</b> من حاسوبك. سيصل المحتوى الجديد لكل الطلاب المقبولين.</p>
@@ -338,7 +342,14 @@ EB.showTeacher = async function showTeacher() {
   app.querySelector("#out").onclick = EB.logout;
   app.querySelector("#file").onchange = e => uploadUnits(e.target.files[0]);
   app.querySelector("#bookfile").onchange = e => uploadBookPages(e.target.files[0]);
+  app.querySelector("#wrBtn").onclick = () => showWritings();
+  getDocs(query(collection(db, "writings"), where("status", "==", "pending")))
+    .then(q => { const c = app.querySelector("#wrCount"); if (c) c.textContent = q.size ? `${q.size} جديدة` : "لا جديد"; })
+    .catch(() => { const c = app.querySelector("#wrCount"); if (c) c.textContent = "—"; });
   app.querySelector("#dictbtn").onclick = e => { e.currentTarget.disabled = true; buildDict(); };
+  // إذا القاموس غير موجود، يتجهّز تلقائياً أول ما يفتح الأستاذ صفحة الطلاب
+  if (!dictAuto) { dictAuto = true;
+    EB.loadDict().then(m => { if (!m || !Object.keys(m).length) { app.querySelector("#dictbtn").disabled = true; buildDict(); } }); }
   app.querySelector("#nGen").onclick = () =>
     app.querySelector("#nPass").value = String(Math.floor(100000 + Math.random() * 900000));
   app.querySelector("#nAdd").onclick = addStudent;
@@ -431,6 +442,63 @@ EB.loadDict = async () => {
   const d = await cachedDoc(doc(db, "bookPages", "dict"));
   return d.exists() ? d.data().map || {} : {};
 };
+// تصحيح كتابات الطلاب (مثل Busuu: الطالب يكتب والأستاذ يصحّح)
+let wrFilter = "pending";
+async function showWritings() {
+  EB.setPage("كتابات الطلاب", "teacher", () => EB.showTeacher());
+  app.innerHTML = `<div class="card center">⏳ جارٍ التحميل…</div>`;
+  let all;
+  try {
+    all = (await getDocs(query(collection(db, "writings"), where("status", "==", wrFilter))))
+      .docs.map(d => ({ id: d.id, ...d.data() }))
+      .sort((a, b) => (b.created?.seconds || 0) - (a.created?.seconds || 0));
+  } catch (e) {
+    app.innerHTML = `<div class="error">تعذّر التحميل: ${esc(e.code)}. تأكد أن قواعد Firebase الجديدة منشورة.</div>`;
+    return;
+  }
+  app.innerHTML = `<div class="tabs">
+      <button data-w="pending" class="${wrFilter === "pending" ? "active" : ""}">تنتظر التصحيح</button>
+      <button data-w="corrected" class="${wrFilter === "corrected" ? "active" : ""}">مصحّحة</button></div>
+    <div id="wl">${all.length ? "" : `<div class="card muted center">لا توجد كتابات هنا.</div>`}</div>`;
+  app.querySelectorAll("[data-w]").forEach(b => b.onclick = () => { wrFilter = b.dataset.w; showWritings(); });
+  const box = app.querySelector("#wl");
+  all.slice(0, 60).forEach(w => {
+    const div = document.createElement("div");
+    div.className = "card";
+    const when = w.created?.seconds ? new Date(w.created.seconds * 1000).toLocaleDateString("ar-IQ") : "";
+    div.innerHTML = `<div class="title-row"><b>${esc(w.name || "طالب")}</b><span class="muted">شعبة ${esc(w.section || "")} · ${when}</span></div>
+      <div class="muted en" style="margin:4px 0">${esc(w.unitName || "")} — ${esc(w.prompt || "")}</div>
+      <div class="en" style="background:var(--light);border-radius:12px;padding:10px;white-space:pre-wrap">${esc(w.text)}</div>
+      <label>التصحيح</label>
+      <textarea class="field en" dir="ltr" rows="4">${esc(w.correction || w.text)}</textarea>
+      <label>ملاحظة للطالب</label>
+      <input class="field" maxlength="300" value="${esc(w.comment || "")}" placeholder="مثلاً: ممتاز، انتبه لـ is و are">
+      <div class="stars" style="display:flex;gap:6px;margin:8px 0">${[1,2,3,4,5].map(n =>
+        `<button class="secondary" data-s="${n}" style="flex:1;padding:8px 0;${(w.stars || 0) >= n ? "background:var(--accent);color:#1d1c1a" : ""}">★</button>`).join("")}</div>
+      <div class="small-btns"><button class="ok" data-a="save">${ic("check")} حفظ التصحيح</button>
+        <button class="grey" data-a="del">${ic("trash")} حذف</button></div>`;
+    let stars = w.stars || 0;
+    div.querySelectorAll("[data-s]").forEach(b => b.onclick = () => {
+      stars = +b.dataset.s;
+      div.querySelectorAll("[data-s]").forEach(x => x.style.cssText = `flex:1;padding:8px 0;${+x.dataset.s <= stars ? "background:var(--accent);color:#1d1c1a" : ""}`);
+    });
+    div.querySelector("[data-a=save]").onclick = async e => {
+      e.currentTarget.disabled = true;
+      try {
+        await updateDoc(doc(db, "writings", w.id), { status: "corrected",
+          correction: div.querySelector("textarea").value.trim().slice(0, 2000),
+          comment: div.querySelector("input").value.trim().slice(0, 300), stars, correctedAt: serverTimestamp() });
+        div.innerHTML = `<div class="ok" style="padding:10px;border-radius:10px">${ic("check")} تم التصحيح ووصل للطالب.</div>`;
+      } catch (err) { alert("تعذّر الحفظ: " + err.code); e.currentTarget.disabled = false; }
+    };
+    div.querySelector("[data-a=del]").onclick = async () => {
+      if (!confirm("حذف هذه الكتابة؟")) return;
+      try { await deleteDoc(doc(db, "writings", w.id)); div.remove(); } catch (err) { alert("تعذّر الحذف: " + err.code); }
+    };
+    box.appendChild(div);
+  });
+}
+let dictAuto = false;
 async function buildDict() {
   const msg = app.querySelector("#dictmsg");
   try {

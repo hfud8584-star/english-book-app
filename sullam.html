@@ -14,14 +14,56 @@
   --f-en: "Lexend", "Segoe UI", Arial, sans-serif;
   --r: 14px;
 }
+:root { --bg:#F5F2EA; --surface:#FFFDF8; --ink:#2B2A28; --muted:#7A7265; --line:#E8E2D6;
+  --accent:#2B2A28; --accent-ink:#EAD7A4; --soft:#F0E9DA; --mark:#EAD7A4; --mark-ink:#2B2A28; }
+.logo { background: linear-gradient(135deg,#2b2a28,#46423a) !important; color: #ead7a4 !important; }
+.bar > i { background: linear-gradient(90deg,#a88a42,#c9a54e) !important; }
+.dl-head { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+.dl-head .btn { display:inline-flex; gap:6px; align-items:center; padding:10px 16px; }
+.dl-head svg, .btn svg { width:18px; height:18px; }
+.quiz .btn { display:inline-flex; gap:8px; align-items:center; }
+.tog { display:inline-flex; gap:6px; align-items:center; font-size:14px; color:var(--muted); margin-inline-start:auto; }
+.dlist { display:flex; flex-direction:column; gap:10px; }
+.dl { display:flex; gap:10px; align-items:flex-start; }
+.dl.b { flex-direction:row-reverse; }
+.dl .who { width:32px; height:32px; border-radius:50%; flex-shrink:0; display:grid; place-items:center; font-weight:700; font-size:14px; background:var(--soft); color:var(--ink); }
+.dl.b .who { background:#2b2a28; color:#ead7a4; }
+.dl .bub { background:var(--surface); border:1px solid var(--line); border-radius:16px; padding:10px 14px; max-width:85%; display:flex; flex-direction:column; gap:4px; }
+.dl.b .bub { background:var(--soft); border-color:#c9a54e55; }
+.dl.cur .bub { border:2px solid #c9a54e; }
+.dl-say { border:0; background:none; padding:0; font:500 17px var(--f-en); color:var(--ink); text-align:left; cursor:pointer; }
+.dl .ar { font-size:14px; color:var(--muted); }
+.btn.mic { display:inline-flex; gap:8px; align-items:center; background:#c9a54e; color:#1d1c1a; }
+.sp-res { display:flex; flex-direction:column; gap:6px; margin-top:6px; }
+.sp-line { font-size:18px; line-height:1.7; }
+.sp-ok { color:var(--good); font-weight:600; } .sp-no { color:var(--bad); text-decoration:underline wavy; }
+.sp-score { font-size:14px; font-weight:600; } .sp-score.ok { color:var(--good); } .sp-score.mid { color:#a8791e; } .sp-score.no { color:var(--bad); }
+.ord-line { min-height:54px; border-bottom:2px dashed var(--line); padding:8px 0; display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+.ord-pool { display:flex; flex-wrap:wrap; gap:8px; padding:6px 0; }
+.tokb { border:1.5px solid var(--line); background:var(--surface); border-radius:10px; padding:8px 12px; font:500 16px var(--f-en); box-shadow:0 2px 0 var(--line); }
+.tokb:disabled { opacity:.7; }
+.sub { display:grid !important; grid-template-columns:repeat(3,1fr); gap:6px !important; }
+.sub button { white-space:nowrap; padding:7px 2px !important; font-size:14px; }
+.wr-p { font-size:19px; font-weight:600; text-align:left; line-height:1.45; }
+.wchips { display:flex; flex-wrap:wrap; gap:6px; }
+.wchips span { background:var(--soft); border-radius:8px; padding:3px 9px; font-size:13px; }
+.wr-in { width:100%; min-height:130px; border:1.5px solid var(--line); border-radius:12px; padding:12px; font:16px var(--f-en); background:var(--surface); color:var(--ink); resize:vertical; }
+.wlist { display:flex; flex-direction:column; gap:10px; }
+.wr { background:var(--surface); border:1px solid var(--line); border-radius:var(--r); padding:14px; display:flex; flex-direction:column; gap:6px; }
+.wr-h { display:flex; justify-content:space-between; font-size:13px; }
+.wr-st { color:#c9a54e; letter-spacing:2px; }
+.wr-t { white-space:pre-wrap; font-size:15px; }
+.wr-c { background:var(--good-soft); border-radius:10px; padding:8px 10px; }
+.wr-lbl { font-size:13px; color:var(--muted); }
+.wr-com { font-size:14px; background:var(--soft); border-radius:10px; padding:8px 10px; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
-  --bg: #0D1322; --surface: #151D31; --ink: #E8ECF5; --muted: #9AA6BF; --line: #263150;
-  --accent: #8197FF; --accent-ink: #0D1322; --soft: #1D2850;
+  --bg: #171614; --surface: #22211E; --ink: #F1ECE0; --muted: #A89F8E; --line: #34312B;
+  --accent: #C9A54E; --accent-ink: #1D1C1A; --soft: #2E2B25;
   --mark: #E9C84A; --mark-ink: #14213D;
   --good: #4CC38A; --good-soft: #143528; --bad: #FF7D70; --bad-soft: #3B1A1A; color-scheme: dark } }
 :root[data-theme="dark"] {
-  --bg: #0D1322; --surface: #151D31; --ink: #E8ECF5; --muted: #9AA6BF; --line: #263150;
-  --accent: #8197FF; --accent-ink: #0D1322; --soft: #1D2850;
+  --bg: #171614; --surface: #22211E; --ink: #F1ECE0; --muted: #A89F8E; --line: #34312B;
+  --accent: #C9A54E; --accent-ink: #1D1C1A; --soft: #2E2B25;
   --mark: #E9C84A; --mark-ink: #14213D;
   --good: #4CC38A; --good-soft: #143528; --bad: #FF7D70; --bad-soft: #3B1A1A; color-scheme: dark }
 
@@ -379,15 +421,193 @@ function streak() {
   return (P.lastDay === today() || P.lastDay === y) ? P.streak : 0;
 }
 
+let bestV = null;
+function pickVoice() {
+  if (!HAS_TTS) return null;
+  const vs = speechSynthesis.getVoices().filter(v => /^en[-_]/i.test(v.lang));
+  const sc = v => { const n = v.name; let s = 0;
+    if (/natural|neural|online|enhanced|premium/i.test(n)) s += 50; if (/google us english/i.test(n)) s += 45;
+    if (/samantha|ava|aria|jenny|guy|zira|allison|susan/i.test(n)) s += 30; if (/google/i.test(n)) s += 20;
+    if (/en[-_]US/i.test(v.lang)) s += 10; else if (/en[-_]GB/i.test(v.lang)) s += 8;
+    if (/compact|novelty|whisper|bad|bells|zarvox|trinoids|albert|jester/i.test(n)) s -= 60; return s; };
+  return vs.sort((a, b) => sc(b) - sc(a))[0] || null;
+}
+if (HAS_TTS) { bestV = pickVoice(); speechSynthesis.addEventListener?.('voiceschanged', () => { bestV = pickVoice(); }); }
+function utter(t, rate) {
+  const u = new SpeechSynthesisUtterance(t); if (!bestV) bestV = pickVoice();
+  if (bestV) u.voice = bestV; u.lang = bestV ? bestV.lang : 'en-US'; u.rate = rate; u.volume = 1; return u;
+}
 function speak(t) {
   if (!HAS_TTS) { toast('النطق غير متاح في هذا المتصفح'); return; }
-  try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = 'en-US'; u.rate = .85; speechSynthesis.speak(u); } catch {}
+  try { speechSynthesis.cancel(); speechSynthesis.speak(utter(t, .85)); } catch {}
 }
 let toastT;
 function toast(msg) { const el = document.getElementById('toast'); el.textContent = msg; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => el.hidden = true, 1800); }
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const norm = s => s.toLowerCase().replace(/[^a-z ]/g, '').replace(/\s+/g, ' ').trim();
+
+/* ---------- حوارات قصيرة لكل وحدة (بأسلوب Busuu) ---------- */
+const DIALOGS = {
+  greet: [['A','Good morning! Welcome to our school.','صباح الخير! أهلاً بك في مدرستنا.'],['B','Good morning. Thank you.','صباح الخير. شكراً لك.'],['A','Hello, my name is Ali. What is your name?','مرحباً، اسمي علي. ما اسمك؟'],['B','My name is Sara. Nice to meet you.','اسمي سارة. تشرفت بمعرفتك.'],['A','Nice to meet you too. Goodbye!','وأنا أيضاً. مع السلامة!'],['B','Goodbye, see you tomorrow.','مع السلامة، أراك غداً.']],
+  num: [['A','How many brothers do you have?','كم أخاً عندك؟'],['B','I have two brothers.','عندي أخوان.'],['A','How old are you?','كم عمرك؟'],['B','I am seventeen years old.','عمري سبعة عشر عاماً.'],['A','What time do you sleep?','متى تنام؟'],['B','I sleep at ten.','أنام الساعة العاشرة.']],
+  color: [['A','What is your favourite colour?','ما لونك المفضل؟'],['B','My favourite colour is blue.','لوني المفضل الأزرق.'],['A','Is your bag blue too?','هل حقيبتك زرقاء أيضاً؟'],['B','No, my bag is black.','لا، حقيبتي سوداء.'],['A','I like green. It is a calm colour.','أحب الأخضر. إنه لون هادئ.'],['B','Yes, green is nice.','نعم، الأخضر جميل.']],
+  family: [['A','Tell me about your family.','حدّثني عن عائلتك.'],['B','I have a father, a mother and one sister.','عندي أب وأم وأخت واحدة.'],['A','What does your father do?','ماذا يعمل أبوك؟'],['B','My father is a doctor.','أبي طبيب.'],['A','Do you visit your grandmother?','هل تزور جدتك؟'],['B','Yes, I visit her on Friday.','نعم، أزورها يوم الجمعة.']],
+  food: [['A','Are you hungry?','هل أنت جائع؟'],['B','Yes, I am very hungry.','نعم، أنا جائع جداً.'],['A','What would you like to eat?','ماذا تحب أن تأكل؟'],['B','Rice and chicken, please.','أرز ودجاج من فضلك.'],['A','And to drink?','وماذا تشرب؟'],['B','Water, please. Thank you.','ماء من فضلك. شكراً.']],
+  verbs: [['A','What do you do after school?','ماذا تفعل بعد المدرسة؟'],['B','I eat lunch and then I study.','أتناول الغداء ثم أدرس.'],['A','Do you play football?','هل تلعب كرة القدم؟'],['B','Yes, I play with my friends.','نعم، ألعب مع أصدقائي.'],['A','When do you read?','متى تقرأ؟'],['B','I read before I sleep.','أقرأ قبل أن أنام.']],
+  school: [['A','Did you finish your homework?','هل أنهيت واجبك؟'],['B','Yes, I finished it last night.','نعم، أنهيته البارحة.'],['A','When is the exam?','متى الامتحان؟'],['B','The exam is on Sunday.','الامتحان يوم الأحد.'],['A','Can I borrow your pen?','هل أستعير قلمك؟'],['B','Of course. Here you are.','طبعاً. تفضّل.']],
+  days: [['A','What day is it today?','ما هو اليوم؟'],['B','Today is Tuesday.','اليوم الثلاثاء.'],['A','Do we have English today?','هل عندنا إنكليزي اليوم؟'],['B','Yes, we have English on Tuesday.','نعم، عندنا إنكليزي يوم الثلاثاء.'],['A','What do you do at the weekend?','ماذا تفعل في العطلة؟'],['B','I rest and visit my family.','أرتاح وأزور عائلتي.']],
+  body: [['A','You look tired. Are you OK?','تبدو متعباً. هل أنت بخير؟'],['B','No, my head hurts.','لا، رأسي يؤلمني.'],['A','Drink some water and rest.','اشرب بعض الماء وارتح.'],['B','Thank you. I will.','شكراً. سأفعل.'],['A','If it hurts tomorrow, see a doctor.','إذا آلمك غداً، راجع طبيباً.'],['B','Yes, that is a good idea.','نعم، هذه فكرة جيدة.']],
+  jobs: [['A','What do you want to be in the future?','ماذا تريد أن تصبح في المستقبل؟'],['B','I want to be an engineer.','أريد أن أصبح مهندساً.'],['A','Why?','لماذا؟'],['B','Because I like building things.','لأنني أحب بناء الأشياء.'],['A','My sister wants to be a nurse.','أختي تريد أن تصبح ممرضة.'],['B','That is a great job. Nurses help people.','هذه وظيفة رائعة. الممرضات يساعدن الناس.']],
+  house: [['A','Where is Mum?','أين أمي؟'],['B','She is in the kitchen.','هي في المطبخ.'],['A','It is hot. Can you open the window?','الجو حار. هل تفتح النافذة؟'],['B','Sure. I will open it now.','بالتأكيد. سأفتحها الآن.'],['A','Where are you going?','إلى أين تذهب؟'],['B','To my bedroom. I want to sleep.','إلى غرفة نومي. أريد أن أنام.']],
+  weather: [['A','What is the weather like today?','كيف الطقس اليوم؟'],['B','It is very hot and sunny.','حار جداً ومشمس.'],['A','What is the temperature?','كم درجة الحرارة؟'],['B','It is fifty degrees!','خمسون درجة!'],['A','Is it going to rain tomorrow?','هل ستمطر غداً؟'],['B','No, but it will be dusty.','لا، لكن سيكون الجو مغبراً.']],
+  feel: [['A','You look happy today!','تبدو سعيداً اليوم!'],['B','Yes, I am excited. We have a trip tomorrow.','نعم، أنا متحمس. عندنا رحلة غداً.'],['A','Where are you going?','إلى أين ستذهبون؟'],['B','To Babylon with my class.','إلى بابل مع صفي.'],['A','Are you afraid of the long bus ride?','هل تخاف من طول الطريق بالباص؟'],['B','No, I am not afraid. I am just a bit tired.','لا، لا أخاف. فقط متعب قليلاً.']]
+};
+
+/* ---------- التحدّث: التعرّف على الصوت ---------- */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let recog = null;
+function listenOnce(onText, onEnd) {
+  if (!SR) { toast('التكلّم غير مدعوم بهذا المتصفح. جرّب Chrome'); return; }
+  try { speechSynthesis.cancel(); } catch {}
+  if (recog) try { recog.abort(); } catch {}
+  recog = new SR();
+  recog.lang = 'en-US'; recog.interimResults = false; recog.maxAlternatives = 3;
+  let got = false;
+  recog.onresult = e => { got = true; const alts = [...e.results[0]].map(a => a.transcript); onText(alts); };
+  recog.onerror = e => { if (e.error === 'not-allowed') toast('اسمح للتطبيق باستعمال المايكروفون'); else if (e.error === 'no-speech') toast('ما سمعت صوت، حاول مرة ثانية'); };
+  recog.onend = () => { recog = null; onEnd && onEnd(got); };
+  recog.start();
+}
+// كلمتان متقاربتان (حرف واحد فرق) تُحسب صحيحة، مثل Sara و Sarah
+function near(a, b) {
+  if (Math.abs(a.length - b.length) > 1) return false;
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i]);
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++)
+    d[i][j] = Math.min(d[i-1][j] + 1, d[i][j-1] + 1, d[i-1][j-1] + (a[i-1] === b[j-1] ? 0 : 1));
+  return d[a.length][b.length] <= 1;
+}
+// يقارن ما قاله الطالب بالجملة: يرجع الكلمات مع صح/خطأ والنسبة
+function compareSpeech(target, alts) {
+  const tw = norm(target).split(' ').filter(Boolean);
+  let best = null;
+  alts.forEach(a => {
+    const said = norm(a).split(' ').filter(Boolean);
+    const pool = said.slice();
+    const marks = tw.map(w => { let i = pool.indexOf(w); if (i < 0 && w.length > 3) i = pool.findIndex(x => near(x, w)); if (i >= 0) { pool.splice(i, 1); return true; } return false; });
+    const score = Math.round(marks.filter(Boolean).length / tw.length * 100);
+    if (!best || score > best.score) best = { marks, score, said: a };
+  });
+  return best;
+}
+function speechResult(target, r) {
+  const words = target.split(/\s+/);
+  let k = 0;
+  const html = words.map(w => { const clean = norm(w); if (!clean) return esc(w); const ok = r.marks[k++]; return `<span class="${ok ? 'sp-ok' : 'sp-no'}">${esc(w)}</span>`; }).join(' ');
+  return `<div class="sp-res"><div class="en sp-line">${html}</div>
+    <div class="sp-score ${r.score >= 80 ? 'ok' : r.score >= 50 ? 'mid' : 'no'}">${r.score >= 80 ? 'ممتاز! نطقك واضح' : r.score >= 50 ? 'جيد، حاول مرة ثانية بوضوح' : 'حاول مرة ثانية'} · <b class="en">${r.score}%</b></div>
+    <div class="muted" style="font-size:13px">سمعتك تقول: <span class="en">${esc(r.said)}</span></div></div>`;
+}
+
+/* محادثة: اسمع الحوار، ثم مثّل دور B */
+function viewDialog(u) {
+  const d = DIALOGS[u.id] || [];
+  if (!S.dl) S.dl = { role: false, i: 0, res: {}, show: true };
+  const st = S.dl;
+  const lines = d.map(([who, en, ar], i) => {
+    const mine = st.role && who === 'B';
+    const hidden = mine && st.i < i;
+    return `<div class="dl ${who === 'A' ? 'a' : 'b'} ${st.role && st.i === i ? 'cur' : ''}">
+      <span class="who en">${who}</span>
+      <div class="bub">${hidden ? '<span class="muted">…</span>' : `<button class="dl-say en" data-say="${esc(en)}">${esc(en)}</button>
+        ${st.show ? `<div class="ar">${ar}</div>` : ''}`}
+        ${st.res[i] ? speechResult(en, st.res[i]) : ''}
+        ${mine && st.i === i ? `<button class="btn mic" data-dl="mic">${MIC} قُل الجملة</button>` : ''}
+      </div></div>`;
+  }).join('');
+  const done = st.role && st.i >= d.length;
+  const avg = done ? Math.round(Object.values(st.res).reduce((s, r) => s + r.score, 0) / Math.max(1, Object.keys(st.res).length)) : 0;
+  return `<div class="dl-head">
+      <button class="btn ghost" data-dl="play">${SPK} اسمع الحوار كامل</button>
+      <button class="btn ${st.role ? 'ghost' : ''}" data-dl="role">${st.role ? 'من البداية' : 'مثّل دور B'}</button>
+      <label class="tog"><input type="checkbox" data-dl="tr" ${st.show ? 'checked' : ''}> الترجمة</label></div>
+    ${st.role && !done ? `<p class="muted" style="font-size:14px">أنت الشخص <b class="en">B</b>. اسمع جملة <b class="en">A</b> ثم اضغط «قُل الجملة» وقلها بالإنكليزي.</p>` : ''}
+    <div class="dlist">${lines}</div>
+    ${done ? `<div class="fb ${avg >= 70 ? 'ok' : 'no'}">أكملت المحادثة! معدل نطقك ${avg}% ${avg >= 70 ? '· +20 نقطة' : '· أعدها حتى تحصل 70% أو أكثر'}</div>` : ''}`;
+}
+function dialogNext() {
+  const u = curUnit(), d = DIALOGS[u.id], st = S.dl;
+  while (st.i < d.length && d[st.i][0] === 'A') { speak(d[st.i][1]); st.i++; }
+  if (st.i >= d.length) finishDialog();
+}
+function finishDialog() {
+  const u = curUnit(), st = S.dl, rs = Object.values(st.res);
+  const avg = rs.length ? Math.round(rs.reduce((s, r) => s + r.score, 0) / rs.length) : 0;
+  P.dialogs = P.dialogs || {};
+  if (avg >= 70 && !P.dialogs[u.id]) { P.dialogs[u.id] = avg; addXp(20); toast('+20 نقطة · أكملت المحادثة'); }
+}
+function playDialog() {
+  const d = DIALOGS[curUnit().id] || [];
+  try { speechSynthesis.cancel(); } catch {}
+  d.forEach(([who, en]) => { const s = utter(en, .88); if (who === 'B') s.pitch = 1.15; speechSynthesis.speak(s); });
+}
+
+/* تكلّم: قل جمل الأمثلة والتطبيق يقيّم نطقك */
+function viewSpeak(u) {
+  if (!S.sp) S.sp = { i: 0, res: null };
+  const st = S.sp, w = u.words[st.i];
+  return `<div class="quiz">
+    <div class="qtype">جملة ${st.i + 1} من ${u.words.length} · اسمع ثم قل الجملة</div>
+    <div class="qtext" style="font-size:22px"><span class="en">${esc(w[2])}</span></div>
+    <div class="muted">${w[3]}</div>
+    <div class="actions" style="justify-content:flex-start">
+      <button class="btn ghost" data-say="${esc(w[2])}">${SPK} اسمع</button>
+      <button class="btn mic" data-sp="mic">${MIC} قُل الجملة</button></div>
+    ${st.res ? speechResult(w[2], st.res) : ''}
+    <div class="actions" style="justify-content:space-between">
+      <button class="btn ghost" data-sp="prev" ${st.i ? '' : 'disabled'}>السابقة</button>
+      <button class="btn" data-sp="next" ${st.i < u.words.length - 1 ? '' : 'disabled'}>التالية</button></div>
+  </div>`;
+}
+/* كتابة: الطالب يكتب والأستاذ يصحّح */
+const WPROMPT = {
+  greet: 'Write 3 sentences to introduce yourself to a new friend.',
+  num: 'Write 3 sentences about numbers in your life (age, family, time).',
+  color: 'Describe 3 things you have and their colours.',
+  family: 'Write about your family in 3–4 sentences.',
+  food: 'What do you eat for breakfast, lunch and dinner?',
+  verbs: 'Describe your daily routine in 3–4 sentences.',
+  school: 'Write about your school and your favourite lesson.',
+  days: 'What do you do on Friday and on Saturday?',
+  body: 'Write 3 sentences about how to stay healthy.',
+  jobs: 'What job do you want in the future, and why?',
+  house: 'Describe your house in 3–4 sentences.',
+  weather: 'Describe the weather in Iraq in summer and in winter.',
+  feel: 'Write about a day when you felt very happy.'
+};
+let myW = null, myWLoading = false;
+function viewWrite(u) {
+  if (!myW && !myWLoading && window.__loadWritings) { myWLoading = true;
+    window.__loadWritings().then(r => { myW = r; myWLoading = false; if (S.mode === 'write') render(); })
+      .catch(() => { myW = []; myWLoading = false; }); }
+  const mine = (myW || []).filter(w => w.unit === u.id);
+  const list = mine.map(w => `<div class="wr">
+      <div class="wr-h"><span class="${w.status === 'corrected' ? 'done-tag' : 'muted'}">${w.status === 'corrected' ? 'صحّحها الأستاذ ✓' : 'بانتظار تصحيح الأستاذ…'}</span>
+        ${w.stars ? `<span class="wr-st">${'★'.repeat(w.stars)}${'☆'.repeat(5 - w.stars)}</span>` : ''}</div>
+      <div class="en wr-t">${esc(w.text)}</div>
+      ${w.status === 'corrected' ? `<div class="wr-lbl">تصحيح الأستاذ:</div><div class="en wr-t wr-c">${esc(w.correction || '')}</div>
+        ${w.comment ? `<div class="wr-com">💬 ${esc(w.comment)}</div>` : ''}` : ''}</div>`).join('');
+  return `<div class="quiz">
+    <div class="qtype">تمرين كتابة · يصحّحه الأستاذ أحمد العلي</div>
+    <div class="wr-p en">${WPROMPT[u.id] || 'Write 3 sentences using the words of this unit.'}</div>
+    <div class="wchips en">${u.words.map(w => `<span>${esc(w[0])}</span>`).join('')}</div>
+    <textarea id="wr-text" dir="ltr" class="en wr-in" maxlength="1500" placeholder="Write here…">${esc(S.wDraft || '')}</textarea>
+    <div class="actions" style="justify-content:flex-start"><button class="btn" data-wr="send">أرسل للأستاذ</button></div>
+  </div>
+  ${mine.length ? `<h3 style="font-size:17px;margin:4px 0">كتاباتي</h3><div class="wlist">${list}</div>` : myWLoading ? '<p class="muted">جارٍ تحميل كتاباتك…</p>' : ''}`;
+}
+const MIC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
 
 /* ---------- state ---------- */
 let S = { tab:'home', unit:null, mode:'list', fc:null, quiz:null, lesson:null, gAns:{}, confirmReset:false };
@@ -431,7 +651,7 @@ function viewHome() {
 function curUnit() { return UNITS.find(u => u.id === S.unit); }
 function viewUnit() {
   const u = curUnit();
-  const sub = [['list','الكلمات'],['cards','البطاقات'],['quiz','اختبار']].map(([k,l]) =>
+  const sub = [['list','الكلمات'],['cards','البطاقات'],['dialog','محادثة'],['speak','تكلّم'],['write','كتابة'],['quiz','اختبار']].map(([k,l]) =>
     `<button data-mode="${k}" aria-current="${S.mode === k}">${l}</button>`).join('');
   let body = '';
   if (S.mode === 'list') body = `<div class="list">${u.words.map((w,i) => `
@@ -441,6 +661,9 @@ function viewUnit() {
       <div class="ex"><span class="en">${w[2]}</span> · ${w[3]}</div>
     </div>`).join('')}</div>`;
   else if (S.mode === 'cards') body = viewCards(u);
+  else if (S.mode === 'dialog') body = viewDialog(u);
+  else if (S.mode === 'speak') body = viewSpeak(u);
+  else if (S.mode === 'write') body = viewWrite(u);
   else body = viewQuiz(u);
   return `<button class="back" data-back>→ كل الوحدات</button>
     <div class="uhead"><span class="en-t en">${u.en}</span><span class="muted">${u.ar} · مستوى ${u.lvl || 'A1'} · إتقان ${mastery(u)}%</span></div>
@@ -470,13 +693,14 @@ function viewCards(u) {
 }
 
 /* ---------- quiz ---------- */
-const QTYPES = { en2ar:'اختر المعنى بالعربية', ar2en:'اختر الكلمة الإنجليزية', listen:'استمع واختر ما سمعت', spell:'اكتب الكلمة بالإنجليزية' };
+const QTYPES = { order:'رتّب الكلمات لتكوّن الجملة', en2ar:'اختر المعنى بالعربية', ar2en:'اختر الكلمة الإنجليزية', listen:'استمع واختر ما سمعت', spell:'اكتب الكلمة بالإنجليزية' };
 function buildQuiz(u) {
-  const types = ['en2ar','ar2en','spell'].concat(HAS_TTS ? ['listen'] : []);
+  const types = ['en2ar','ar2en','order','spell'].concat(HAS_TTS ? ['listen'] : []);
   return { qs: shuffle(u.words).map((w, i) => {
     const type = types[i % types.length];
     const others = shuffle(u.words.filter(x => x !== w)).slice(0, 3);
-    return { w, type, opts: shuffle([w, ...others]), ans:null, ok:null };
+    const toks = w[2].split(/\s+/);
+    return { w, type, opts: shuffle([w, ...others]), ans:null, ok:null, toks, pool: shuffle(toks.map((x, k) => k)), picked: [] };
   }).sort(() => 0), i:0, gained:0 };
 }
 function viewQuiz(u) {
@@ -497,7 +721,12 @@ function viewQuiz(u) {
   if (x.type === 'en2ar') prompt = `<div class="qtext"><span class="en">${w[0]}</span></div>`;
   else if (x.type === 'ar2en' || x.type === 'spell') prompt = `<div class="qtext">${w[1]}</div>`;
   else prompt = `<div><button class="btn ghost" data-say="${esc(w[0])}" style="display:inline-flex;gap:8px;align-items:center">${SPK} استمع مرة أخرى</button></div>`;
-  if (x.type === 'spell') {
+  if (x.type === 'order') {
+    prompt = `<div class="qtext" style="font-size:18px">${w[3]}</div>`;
+    input = `<div class="ord-line en">${x.picked.map((k, j) => `<button class="tokb" data-unpick="${j}" ${answered ? 'disabled' : ''}>${esc(x.toks[k])}</button>`).join('') || '<span class="muted">اضغط الكلمات بالترتيب</span>'}</div>
+      <div class="ord-pool en">${x.pool.map(k => x.picked.includes(k) ? '' : `<button class="tokb" data-pick="${k}" ${answered ? 'disabled' : ''}>${esc(x.toks[k])}</button>`).join('')}</div>
+      ${!answered && x.picked.length === x.toks.length ? `<div class="actions" style="justify-content:flex-start"><button class="btn" data-ordchk>تحقّق</button></div>` : ''}`;
+  } else if (x.type === 'spell') {
     input = `<form class="spell" data-spell><input id="spell-input" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Type here" ${answered ? 'disabled' : ''} value="${esc(x.ans || '')}"><button class="btn" ${answered ? 'disabled' : ''}>تحقّق</button></form>`;
   } else {
     input = `<div class="opts">${x.opts.map((o, i) => {
@@ -507,6 +736,7 @@ function viewQuiz(u) {
   }
   const fb = !answered ? '' : x.ok
     ? `<div class="fb ok">صحيح! +10 نقاط · <span class="en">${w[2]}</span></div>`
+    : x.type === 'order' ? `<div class="fb no">الجملة الصحيحة: <span class="en">${esc(w[2])}</span></div>`
     : `<div class="fb no">الإجابة الصحيحة: <span class="en">${w[0]}</span> = ${w[1]}</div>`;
   return `<div class="quiz">${prog}
     <div class="qtype">سؤال ${q.i + 1} من ${n} · ${QTYPES[x.type]}</div>
@@ -582,10 +812,35 @@ app.addEventListener('click', e => {
   const t = e.target.closest('button'); if (!t) return;
   const d = t.dataset;
   if (d.say) { speak(d.say); return; }
-  if (d.unit) { S.unit = d.unit; S.mode = 'list'; S.fc = null; S.quiz = null; }
+  if (d.unit) { S.unit = d.unit; S.mode = 'list'; S.fc = null; S.quiz = null; S.dl = null; S.sp = null; }
   else if ('back' in d) { S.unit = null; S.lesson = null; }
-  else if (d.mode) { S.mode = d.mode; S.fc = null; S.quiz = null;
+  else if (d.mode) { S.mode = d.mode; S.fc = null; S.quiz = null; S.dl = null; S.sp = null; if (recog) try { recog.abort(); } catch {}
     if (d.mode === 'quiz' && HAS_TTS) { setTimeout(() => { const x = S.quiz?.qs[0]; if (x?.type === 'listen') speak(x.w[0]); }, 50); } }
+  else if (d.dl === 'play') { playDialog(); return; }
+  else if (d.dl === 'role') { S.dl = { role: true, i: 0, res: {}, show: S.dl ? S.dl.show : true }; render(); dialogNext(); }
+  else if (d.dl === 'mic') {
+    const st = S.dl, line = DIALOGS[curUnit().id][st.i];
+    t.disabled = true; t.innerHTML = MIC + ' أسمعك…';
+    listenOnce(alts => { st.res[st.i] = compareSpeech(line[1], alts); if (st.res[st.i].score >= 50) { st.i++; render(); dialogNext(); } render(); },
+      got => { if (!got) render(); });
+    return; }
+  else if (d.sp === 'mic') {
+    const st = S.sp, w = curUnit().words[st.i];
+    t.disabled = true; t.innerHTML = MIC + ' أسمعك…';
+    listenOnce(alts => { st.res = compareSpeech(w[2], alts); if (st.res.score >= 80) { st.ok = st.ok || {}; if (!st.ok[st.i]) { st.ok[st.i] = 1; addXp(5); } } render(); },
+      got => { if (!got) render(); });
+    return; }
+  else if (d.wr === 'send') {
+    const txt = document.getElementById('wr-text').value.trim();
+    if (txt.split(/\s+/).length < 5) { toast('اكتب جملة كاملة على الأقل'); return; }
+    if (!window.__sendWriting) { toast('الإرسال يحتاج تسجيل دخول الطالب'); return; }
+    const u = curUnit(); t.disabled = true; t.textContent = 'جارٍ الإرسال…';
+    window.__sendWriting({ unit: u.id, unitName: u.en, prompt: WPROMPT[u.id] || '', text: txt })
+      .then(() => { S.wDraft = ''; myW = null; addXp(10); toast('+10 نقاط · وصلت كتابتك للأستاذ'); render(); })
+      .catch(() => { toast('تعذّر الإرسال، تأكد من الإنترنت'); t.disabled = false; t.textContent = 'أرسل للأستاذ'; });
+    return; }
+  else if (d.sp === 'next') { S.sp.i++; S.sp.res = null; }
+  else if (d.sp === 'prev') { S.sp.i--; S.sp.res = null; }
   else if (d.fc) {
     const u = curUnit(), f = S.fc;
     if (d.fc === 'flip') f.flip = !f.flip;
@@ -593,6 +848,9 @@ app.addEventListener('click', e => {
     else { const w = u.words[f.order[f.i]]; const ok = d.fc === 'yes'; mark(u, w, ok); if (ok) f.known++; f.i++; f.flip = false; }
   }
   else if (d.opt != null) { const x = S.quiz.qs[S.quiz.i]; const i = +d.opt; answerQuiz(x.opts[i] === x.w, i); return; }
+  else if (d.pick != null) { S.quiz.qs[S.quiz.i].picked.push(+d.pick); }
+  else if (d.unpick != null) { S.quiz.qs[S.quiz.i].picked.splice(+d.unpick, 1); }
+  else if ('ordchk' in d) { const x = S.quiz.qs[S.quiz.i]; const said = x.picked.map(k => x.toks[k]).join(' '); const ok = norm(said) === norm(x.w[2]); if (ok) speak(x.w[2]); answerQuiz(ok, said); return; }
   else if (d.q === 'next') { S.quiz.i++; const x = S.quiz.qs[S.quiz.i]; if (x?.type === 'listen') speak(x.w[0]); }
   else if (d.q === 'again') S.quiz = null;
   else if (d.lesson) { S.lesson = d.lesson; S.gAns = {}; }
@@ -608,6 +866,8 @@ app.addEventListener('click', e => {
   else return;
   render();
 });
+app.addEventListener('input', e => { if (e.target.id === 'wr-text') S.wDraft = e.target.value; });
+app.addEventListener('change', e => { if (e.target.dataset.dl === 'tr' && S.dl) { S.dl.show = e.target.checked; render(); } });
 app.addEventListener('submit', e => {
   if (!e.target.matches('[data-spell]')) return;
   e.preventDefault();
@@ -629,7 +889,8 @@ render();
 import { firebaseConfig } from "./firebase-config.js";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { initializeFirestore, persistentLocalCache, doc, getDoc, updateDoc, serverTimestamp }
+import { initializeFirestore, persistentLocalCache, doc, getDoc, updateDoc, serverTimestamp,
+         collection, addDoc, getDocs, query, where }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const fb = initializeApp(firebaseConfig);
@@ -648,6 +909,10 @@ onAuthStateChanged(auth, async user => {
   let d;
   try { const snap = await getDoc(ref); d = snap.exists() ? snap.data() : null; } catch (e) { d = null; }
   if (!d || d.status !== 'approved' || (d.device && d.device !== localStorage.getItem('eb-device'))) return home();
+  window.__sendWriting = w => addDoc(collection(db, 'writings'), { ...w, userId: user.uid,
+    name: d.name || '', section: d.section || '', status: 'pending', created: serverTimestamp() });
+  window.__loadWritings = async () => (await getDocs(query(collection(db, 'writings'), where('userId', '==', user.uid))))
+    .docs.map(x => ({ id: x.id, ...x.data() })).sort((a, b) => (b.created?.seconds || 0) - (a.created?.seconds || 0));
   const local = window.__getProgress();
   if (d.sullam && (d.sullam.xp || 0) >= (local.xp || 0)) window.__setProgress(d.sullam);
   let t;
