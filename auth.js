@@ -325,6 +325,12 @@ EB.showTeacher = async function showTeacher() {
       <input type="file" id="bookfile" accept=".json" class="field">
       <p id="bookmsg"></p>
     </div>
+    <div class="card">
+      <h2>${ic("words")} قاموس الترجمة الفورية</h2>
+      <p class="muted">يترجم كل كلمات الكتاب مرة واحدة ويحفظها، حتى يطلع معنى الكلمة للطالب فوراً بدون انتظار. يأخذ دقيقة تقريباً.</p>
+      <button class="primary" id="dictbtn">تجهيز القاموس</button>
+      <p id="dictmsg"></p>
+    </div>
     <button class="secondary" id="out">${ic("logout")} تسجيل الخروج</button>`;
 
   app.querySelectorAll("[data-f]").forEach(b => b.onclick = () => { filter = b.dataset.f; showTeacher(); });
@@ -332,6 +338,7 @@ EB.showTeacher = async function showTeacher() {
   app.querySelector("#out").onclick = EB.logout;
   app.querySelector("#file").onchange = e => uploadUnits(e.target.files[0]);
   app.querySelector("#bookfile").onchange = e => uploadBookPages(e.target.files[0]);
+  app.querySelector("#dictbtn").onclick = e => { e.currentTarget.disabled = true; buildDict(); };
   app.querySelector("#nGen").onclick = () =>
     app.querySelector("#nPass").value = String(Math.floor(100000 + Math.random() * 900000));
   app.querySelector("#nAdd").onclick = addStudent;
@@ -418,6 +425,32 @@ EB.loadBookPage = async (unit, n) => {
   const d = await cachedDoc(doc(db, "bookPages", `u${unit}-${String(n).padStart(2, "0")}`));
   return d.exists() ? { img: d.data().img, blocks: d.data().blocks || [] } : null;
 };
+
+// قاموس الترجمة الفورية: يُحفظ في Firebase مرة واحدة، وينزل لكل تلفون مرة واحدة
+EB.loadDict = async () => {
+  const d = await cachedDoc(doc(db, "bookPages", "dict"));
+  return d.exists() ? d.data().map || {} : {};
+};
+async function buildDict() {
+  const msg = app.querySelector("#dictmsg");
+  try {
+    const words = await (await fetch("words.json", { cache: "no-store" })).json();
+    const map = {};
+    const BATCH = 150;
+    for (let i = 0; i < words.length; i += BATCH) {
+      const part = words.slice(i, i + BATCH);
+      const url = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=ar&dt=t&q=" + encodeURIComponent(part.join("\n"));
+      const j = await (await fetch(url)).json();
+      const out = j[0].map(x => x[0]).join("").split("\n");
+      part.forEach((w, k) => { if (out[k] && out[k].trim()) map[w] = out[k].trim(); });
+      msg.textContent = `⏳ جارٍ تجهيز القاموس… ${Math.min(i + BATCH, words.length)} / ${words.length}`;
+    }
+    await setDoc(doc(db, "bookPages", "dict"), { map, updated: serverTimestamp() });
+    msg.innerHTML = `<div class="ok" style="padding:10px;border-radius:10px">${ic("check")} تم تجهيز القاموس: ${Object.keys(map).length} كلمة.</div>`;
+  } catch (e) {
+    msg.innerHTML = `<div class="error">تعذّر التجهيز: ${esc(e.message || e.code)}. تأكد من الإنترنت وحاول مرة ثانية.</div>`;
+  }
+}
 
 // يرفع ملف book-pages.json (صور صفحات الكتاب) إلى Firebase
 async function uploadBookPages(file) {

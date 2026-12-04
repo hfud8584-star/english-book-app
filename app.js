@@ -457,13 +457,38 @@ function unitDict() {
 const TR_KEY = "aj-translations";
 let trCache = {};
 try { trCache = JSON.parse(localStorage.getItem(TR_KEY) || "{}"); } catch (e) {}
+// قاموس الكتاب (من Firebase): ينزل مرة واحدة ويبقى في الذاكرة
+let bookDict = null, bookDictP = null;
+function loadBookDict() {
+  if (bookDict) return Promise.resolve(bookDict);
+  if (!bookDictP) bookDictP = (EB.loadDict ? EB.loadDict() : Promise.resolve({}))
+    .then(m => (bookDict = m || {})).catch(() => (bookDictP = null, {}));
+  return bookDictP;
+}
+// ترجمة سريعة لعدة كلمات بطلب واحد (للكلمات غير الموجودة في القاموس)
+async function prefetchWords(words) {
+  const need = [...new Set(words)].filter(w => w && !trCache[w] && !(bookDict && bookDict[w]));
+  if (!need.length) return;
+  try {
+    const url = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=ar&dt=t&q=" + encodeURIComponent(need.join("\n"));
+    const j = await (await fetch(url)).json();
+    const out = j[0].map(x => x[0]).join("").split("\n");
+    need.forEach((w, k) => { if (out[k] && out[k].trim()) trCache[w] = out[k].trim(); });
+    localStorage.setItem(TR_KEY, JSON.stringify(trCache));
+  } catch (e) {}
+}
 async function translate(text) {
   const key = text.toLowerCase().trim();
-  const d = unitDict();
+  const d = { ...(bookDict || {}), ...unitDict() };          // معاني الوحدات أولاً، ثم قاموس الكتاب
   const forms = [key, key.replace(/'s$|’s$/, ""), key.replace(/s$/, ""), key.replace(/es$/, ""),
                  key.replace(/ed$/, ""), key.replace(/ed$/, "e"), key.replace(/ing$/, ""), key.replace(/ing$/, "e"), key.replace(/ies$/, "y")];
   for (const f of forms) if (d[f]) return d[f];
   if (trCache[key]) return trCache[key];
+  try {
+    const g = await (await fetch("https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=ar&dt=t&q=" + encodeURIComponent(text))).json();
+    const ar = g[0].map(x => x[0]).join("").trim();
+    if (ar) { trCache[key] = ar; try { localStorage.setItem(TR_KEY, JSON.stringify(trCache)); } catch (e) {} return ar; }
+  } catch (e) {}
   const r = await fetch("https://api.mymemory.translated.net/get?langpair=en|ar&q=" + encodeURIComponent(text));
   const j = await r.json();
   const ar = j && j.responseData && j.responseData.translatedText;
@@ -512,6 +537,9 @@ function openReader(text, hot) {
     catch (e) { box.querySelector(".wb-ar").textContent = "الترجمة تحتاج إنترنت."; }
   });
   speak(speechText(text), hot);
+  // نجهّز معاني كلمات الفقرة في الخلفية حتى تطلع فوراً عند الضغط
+  loadBookDict().then(() => prefetchWords(text.split(/\s+/).map(w =>
+    w.replace(/^[^A-Za-z]+|[^A-Za-z’']+$/g, "").replace(/[’']s$/, "").toLowerCase())));
 }
 
 // =====================================================
@@ -520,6 +548,7 @@ function openReader(text, hot) {
 let bookIndex = null;
 const bookPos = {};                 // آخر صفحة فتحها الطالب في كل وحدة
 async function showBook(u, content) {
+  loadBookDict();
   content.innerHTML = `<div class="card center muted">جارٍ تحميل الكتاب…</div>`;
   try { bookIndex = bookIndex || (EB.loadBookIndex ? await EB.loadBookIndex() : {}); }
   catch (e) { content.innerHTML = `<div class="card center muted">تعذّر تحميل الكتاب. تأكد من الإنترنت.</div>`; return; }
