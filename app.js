@@ -165,6 +165,35 @@ function setBtn(btn, playing) {
   btn.innerHTML = ic(playing ? "stop" : "volume") + (label ? " " + (playing ? "إيقاف" : label) : "");
   btn.classList.toggle("playing", playing);
 }
+// أوضح صوت إنكليزي موجود في الجهاز (الأصوات الطبيعية Neural/Natural/Google أولاً)
+let bestV = null;
+function pickVoice() {
+  const vs = speechSynthesis.getVoices().filter(v => /^en[-_]/i.test(v.lang));
+  if (!vs.length) return null;
+  const score = v => {
+    const n = v.name; let s = 0;
+    if (/natural|neural|online|enhanced|premium/i.test(n)) s += 50;
+    if (/google us english/i.test(n)) s += 45;
+    if (/samantha|ava|aria|jenny|guy|zira|allison|susan|google uk english female/i.test(n)) s += 30;
+    if (/google/i.test(n)) s += 20;
+    if (/en[-_]US/i.test(v.lang)) s += 10; else if (/en[-_]GB/i.test(v.lang)) s += 8;
+    if (/compact|novelty|whisper|bad|bells|zarvox|trinoids|albert|jester/i.test(n)) s -= 60;
+    return s;
+  };
+  return vs.sort((a, b) => score(b) - score(a))[0];
+}
+if ("speechSynthesis" in window) {
+  bestV = pickVoice();
+  speechSynthesis.addEventListener?.("voiceschanged", () => { bestV = pickVoice(); });
+}
+function utter(text, rate) {
+  const s = new SpeechSynthesisUtterance(text);
+  if (!bestV) bestV = pickVoice();
+  if (bestV) s.voice = bestV;
+  s.lang = bestV ? bestV.lang : "en-US";
+  s.rate = rate; s.pitch = 1; s.volume = 1;
+  return s;
+}
 function stopSpeak() {
   speechSynthesis.cancel();
   clearInterval(speakTimer);
@@ -184,9 +213,7 @@ function speak(text, btn) {
   const parts = (plain.match(/[^.!?]+[.!?]*/g) || [plain]).map(p => p.trim()).filter(Boolean);
   const done = () => { if (speakingText === text) stopSpeak(); };
   parts.forEach((p, i) => {
-    const s = new SpeechSynthesisUtterance(p);
-    s.lang = "en-US";
-    s.rate = 0.9; // أبطأ قليلاً ليفهم الطالب
+    const s = utter(p, 0.88); // أبطأ قليلاً وواضح
     if (i === parts.length - 1) s.onend = done;
     s.onerror = e => { if (e.error !== "interrupted" && e.error !== "canceled") done(); };
     speechSynthesis.speak(s);
@@ -238,47 +265,54 @@ function showHome() {
   game();
   const goal = Math.min(100, Math.round(progress.daily.xp / DAILY_GOAL * 100));
   const streak = streakNow();
+  const current = UNITS.find(u => !u.locked && unitPercent(u) < 80) || UNITS.find(u => !u.locked);
+  const cp = current ? unitPercent(current) : 0;
+  const lessons = u => (u.reading || []).length;
   app.innerHTML = `
-    <div class="card hero hero-row">
-      <div style="flex:1;min-width:0">
-        <div class="eyebrow">${new Date().getHours() < 12 ? "صباح الخير" : "مساء الخير"}</div>
-        <h2>أهلاً${EB.firstName ? "، " + EB.firstName : " بك"}</h2>
-        <div class="muted">${p ? "استمر، أنت تتقدّم بشكل جيد." : "ابدأ بأول وحدة وتابع تقدّمك هنا."}</div>
+    <div class="card hero home-hero">
+      <div class="hero-row">
+        <div style="flex:1;min-width:0">
+          <div class="eyebrow">${new Date().getHours() < 12 ? "صباح الخير" : "مساء الخير"}</div>
+          <h2>أهلاً${EB.firstName ? "، " + EB.firstName : " بك"}</h2>
+          <div class="muted">${p ? "استمر، أنت تتقدّم بشكل جيد." : "ابدأ بأول وحدة وتابع تقدّمك هنا."}</div>
+        </div>
+        ${ring(p, 76, 7)}
       </div>
-      ${ring(p)}
+      <div class="hstats">
+        <div><i class="fire ${streak ? "" : "off"}">${ic("flame")}</i><b class="en">${streak}</b><span>أيام متتالية</span></div>
+        <div><i class="xp">${ic("bolt")}</i><b class="en">${progress.xp}</b><span>النقاط</span></div>
+        <div><i class="goal">${ic("target")}</i><b class="en">${Math.min(progress.daily.xp, DAILY_GOAL)}<small>/${DAILY_GOAL}</small></b><span>هدف اليوم</span></div>
+      </div>
+      <div class="goal-line">${bar(goal)}<span class="en">${goal}%</span></div>
     </div>
-    <div class="stats">
-      <div class="stat"><i class="fire ${streak ? "" : "off"}">${ic("flame")}</i><b class="en">${streak}</b><span>أيام متتالية</span></div>
-      <div class="stat"><i class="xp">${ic("bolt")}</i><b class="en">${progress.xp}</b><span>مجموع النقاط</span></div>
-      <div class="stat"><i class="goal">${ic("target")}</i><b class="en">${Math.min(progress.daily.xp, DAILY_GOAL)}<small>/${DAILY_GOAL}</small></b><span>هدف اليوم</span></div>
-    </div>
-    <div class="card goal-card">
-      <div class="title-row"><b>${goal >= 100 ? "أكملت هدف اليوم!" : "هدف اليوم"}</b><span class="pct en">${goal}%</span></div>
-      ${bar(goal)}
-      <div class="muted" style="margin-top:8px">${goal >= 100 ? "رائع، حافظت على سلسلتك. ارجع باچر حتى تكبر." :
-        streak ? `لا تكسر سلسلة <bdi>${streak}</bdi> أيام. كل إجابة صحيحة = <bdi>${XP.correct}</bdi> نقاط.` :
-        `ابدأ سلسلتك اليوم. كل إجابة صحيحة = <bdi>${XP.correct}</bdi> نقاط.`}</div>
-    </div>
-    <div id="install"></div>
-    <div class="sect-h"><h2>طريق التعلّم</h2><span class="muted">${UNITS.length} وحدات</span></div>
-    <div class="path" id="path"></div>`;
+    ${current ? `<div class="sect-h"><h2>تابع التعلّم</h2></div>
+    <button class="card continue" id="cont">
+      <span class="cnum en">${current.number}</span>
+      <span class="info"><b class="en">Unit ${current.number}${current.name ? " · " + current.name : ""}</b>
+        <span class="muted">${lessons(current)} دروس · ${current.words.length} كلمة</span>
+        ${bar(cp)}</span>
+      <span class="go">${cp ? "تابع" : "ابدأ"}</span>
+    </button>` : ""}
+    <div class="sect-h"><h2>الوحدات</h2><span class="muted">${UNITS.length} وحدات</span></div>
+    <div class="ugrid" id="path"></div>
+    <div class="sect-h"><h2>أدوات إضافية</h2></div>
+    <div id="install"></div>`;
 
-  // طريق الوحدات: الوحدة الحالية (أول وحدة لم تكتمل) تظهر بارزة
-  const path = document.getElementById("path");
-  const current = UNITS.find(u => !u.locked && unitPercent(u) < 80);
-  const SHIFT = [0, 56, 84, 56, 0, -56, -84, -56];
-  UNITS.forEach((u, k) => {
+  if (current) document.getElementById("cont").onclick = () => showUnit(current, "book");
+  const grid = document.getElementById("path");
+  UNITS.forEach(u => {
     const pc = u.locked ? 0 : unitPercent(u);
     const state = u.locked ? "locked" : u === current ? "current" : pc >= 80 ? "done" : "open";
-    const node = document.createElement("div");
-    node.className = "node " + state;
-    node.style.transform = `translateX(${SHIFT[k % SHIFT.length]}px)`;
-    node.innerHTML = `${state === "current" ? `<div class="bubble">${pc ? "تابع" : "ابدأ"}</div>` : ""}
-      <button class="dot" ${u.locked ? "disabled" : ""}>${ring(pc, 84, 6)}
-        <span class="face">${state === "done" ? ic("check", 30) : u.locked ? ic("lock", 26) : `<b class="en">${u.number}</b>`}</span></button>
-      <div class="lbl"><b class="en">Unit ${u.number}</b>${u.name ? `<span class="en">${u.name}</span>` : ""}</div>`;
-    if (!u.locked) node.querySelector(".dot").onclick = () => showUnit(u, "book");
-    path.appendChild(node);
+    const t = document.createElement("button");
+    t.className = "utile " + state;
+    t.disabled = !!u.locked;
+    t.innerHTML = `<span class="utop"><span class="unum en">${u.number}</span>
+        <span class="ust">${state === "done" ? ic("check", 18) : u.locked ? ic("lock", 16) : `<bdi dir="ltr">${pc}%</bdi>`}</span></span>
+      <b class="en">Unit ${u.number}</b>
+      <span class="muted">${u.name ? `<span class="en">${u.name}</span>` : `${lessons(u)} دروس`}</span>
+      ${bar(pc)}`;
+    if (!u.locked) t.onclick = () => showUnit(u, "book");
+    grid.appendChild(t);
   });
   showInstallButton();
 }
@@ -297,7 +331,7 @@ function showUnit(u, tab) {
       <div style="flex:1;min-width:0">${u.name ? `<div class="eyebrow en">UNIT ${u.number}</div>` : ""}
       <h2 class="en">${u.name || "Unit " + u.number}</h2>
       <div class="muted">${u.words.length} كلمة · ${u.quiz.length} سؤال</div></div>
-      ${ring(unitPercent(u), 62, 6)}</div>` + '<div class="tabs">' + TABS.map(([id, label, icon]) =>
+      ${ring(unitPercent(u), 50, 5)}</div>` + '<div class="tabs">' + TABS.map(([id, label, icon]) =>
     `<button class="${id === tab ? "active" : ""}" data-tab="${id}">${ic(icon)}${label}</button>`
   ).join("") + '</div><div id="content"></div>';
   app.querySelectorAll(".tabs button").forEach(b =>
@@ -444,8 +478,7 @@ function speechText(t) {
 }
 function sayOnce(text, rate) {
   stopSpeak();
-  const s = new SpeechSynthesisUtterance(text);
-  s.lang = "en-US"; s.rate = rate || 0.85;
+  const s = utter(text, rate || 0.85);
   speechSynthesis.speak(s);
 }
 // القاموس: كلمات الوحدات أولاً (أدقّ)، ثم ترجمة من الإنترنت
@@ -736,18 +769,19 @@ function showProgress() {
   setPage("تقدّمي", "progress");
   app.innerHTML = `<div class="card hero hero-row"><div style="flex:1"><div class="eyebrow">التقدّم</div>
       <h2>إنجازك الكلي</h2><div class="muted">متوسط الاختبارات والكلمات المحفوظة</div></div>${ring(totalPercent())}</div>
-      <div class="sect-h"><h2>حسب الوحدة</h2></div>` +
+      <div class="sect-h"><h2>حسب الوحدة</h2></div><div class="card plist">` +
     openUnits().map(u => {
       const known = u.words.filter(w => progress.known[w.en]).length;
       const quiz = progress.quiz[u.number];
-      return `<div class="card">
-        <div class="title-row"><b>Unit ${u.number}${u.name ? ` <span class="muted en">· ${u.name}</span>` : ""}</b><span class="pct en">${unitPercent(u)}%</span></div>
-        ${bar(unitPercent(u))}
-        <div class="mini-stats">
-          <div><span>${ic("quiz")}</span>أعلى درجة: <b>${quiz === undefined ? "—" : pct(quiz)}</b></div>
-          <div><span>${ic("words")}</span>الكلمات: <b><bdi>${known}/${u.words.length}</bdi></b></div>
-        </div></div>`;
-    }).join("") +
+      const pc = unitPercent(u);
+      return `<div class="prow">
+        <span class="unum en">${u.number}</span>
+        <div class="pmid"><div class="title-row"><b class="en">Unit ${u.number}</b><span class="pct en">${pc}%</span></div>
+          ${bar(pc)}
+          <div class="pmeta"><span>${ic("quiz")} الاختبار: <b>${quiz === undefined ? "—" : pct(quiz)}</b></span>
+            <span>${ic("words")} الكلمات: <b><bdi>${known}/${u.words.length}</bdi></b></span></div></div>
+      </div>`;
+    }).join("") + `</div>` +
     `<button class="secondary" id="reset">مسح التقدّم والبدء من جديد</button>
      <button class="secondary" id="logout">${ic("logout")} تسجيل الخروج</button>`;
   app.querySelector("#logout").onclick = () => EB.logout && EB.logout();
