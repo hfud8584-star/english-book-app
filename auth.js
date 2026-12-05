@@ -16,7 +16,7 @@ import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup,
          from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { initializeFirestore, getFirestore, persistentLocalCache, doc, getDoc, setDoc, updateDoc,
          deleteDoc, onSnapshot, collection, getDocs, serverTimestamp, deleteField,
-         getDocFromCache, query, where }
+         getDocFromCache, query, where, addDoc }
          from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const app = document.getElementById("app");
@@ -234,6 +234,7 @@ async function enterBook(user, data) {
   entered = true;
   // الاسم الأول للترحيب في الصفحة الرئيسية
   EB.firstName = String((data && data.name) || user.displayName || "").trim().split(/\s+/)[0] || "";
+  EB.me = { uid: user.uid, name: (data && data.name) || user.displayName || "", section: (data && data.section) || "", teacher: !data };
   screen(`<div class="card center">⏳ جارٍ تحميل الكتاب…</div>`);
   EB.setUnits(await loadUnits());
 
@@ -250,6 +251,40 @@ async function enterBook(user, data) {
   nav.style.display = "";
   EB.showHome();
 }
+
+
+// =====================================================
+//  الإعلانات والواجبات والامتحان الشامل (بيانات)
+// =====================================================
+const forMe = x => !x.section || EB.me?.teacher || x.section === EB.me?.section;
+const bySeconds = (a, b) => (b.created?.seconds || 0) - (a.created?.seconds || 0);
+EB.loadAnnouncements = async () => {
+  try { return (await getDocs(collection(db, "announcements"))).docs.map(d => ({ id: d.id, ...d.data() })).filter(forMe).sort(bySeconds); }
+  catch (e) { return []; }
+};
+EB.loadHomework = async () => {
+  try { return (await getDocs(collection(db, "homework"))).docs.map(d => ({ id: d.id, ...d.data() })).filter(forMe).sort(bySeconds); }
+  catch (e) { return []; }
+};
+EB.loadMyResults = async () => {
+  if (!EB.me || EB.me.teacher) return [];
+  try { return (await getDocs(query(collection(db, "results"), where("userId", "==", EB.me.uid)))).docs.map(d => ({ id: d.id, ...d.data() })); }
+  catch (e) { return []; }
+};
+// نتيجة واجب: مستند واحد لكل طالب (لا يُعاد الحل) — نتيجة امتحان: مستند جديد كل مرة
+EB.submitResult = async r => {
+  if (!EB.me || EB.me.teacher) return "teacher";
+  const data = { ...r, userId: EB.me.uid, name: EB.me.name, section: EB.me.section, at: serverTimestamp() };
+  if (r.kind === "hw") await setDoc(doc(db, "results", "hw_" + r.hwId + "_" + EB.me.uid), data);
+  else await addDoc(collection(db, "results"), data);
+  return "ok";
+};
+
+// تمارين كتاب النشاط: مجموعة activity، مستند لكل وحدة
+EB.loadActivity = async n => {
+  try { const d = await cachedDoc(doc(db, "activity", "unit-" + n)); return d.exists() ? JSON.parse(d.data().data) : null; }
+  catch (e) { return null; }
+};
 
 // الوحدات محفوظة في Firebase: مجموعة content، مستند لكل وحدة
 async function loadUnits() {
@@ -313,6 +348,11 @@ EB.showTeacher = async function showTeacher() {
       <button class="primary" id="nAdd">إضافة الطالب</button>
       <p id="nMsg"></p>
     </div>
+    <div class="ttiles">
+      <button id="tAnn">${ic("bell", 24)}<b>الإعلانات</b></button>
+      <button id="tHw">${ic("list", 24)}<b>الواجبات</b></button>
+      <button id="tStats">${ic("chart", 24)}<b>الإحصائيات</b></button>
+    </div>
     <button class="card unit" id="wrBtn" style="font:inherit;color:inherit">
       <span class="num">${ic("teach", 24)}</span>
       <span class="info"><span class="title-row"><b>كتابات الطلاب</b><span class="pill gold" id="wrCount">…</span></span>
@@ -322,6 +362,12 @@ EB.showTeacher = async function showTeacher() {
       <p class="muted">اختر ملف <b>units.js</b> من حاسوبك. سيصل المحتوى الجديد لكل الطلاب المقبولين.</p>
       <input type="file" id="file" accept=".js,.txt" class="field">
       <p id="upmsg"></p>
+    </div>
+    <div class="card">
+      <h2>${ic("pencil")} رفع تمارين النشاط</h2>
+      <p class="muted">اختر ملف <b>activity.json</b>. يظهر للطلاب بتبويب «النشاط» بكل وحدة.</p>
+      <input type="file" id="actfile" accept=".json" class="field">
+      <p id="actmsg"></p>
     </div>
     <div class="card">
       <h2>${ic("pages")} رفع صفحات الكتاب الملوّن</h2>
@@ -342,7 +388,11 @@ EB.showTeacher = async function showTeacher() {
   app.querySelector("#out").onclick = EB.logout;
   app.querySelector("#file").onchange = e => uploadUnits(e.target.files[0]);
   app.querySelector("#bookfile").onchange = e => uploadBookPages(e.target.files[0]);
+  app.querySelector("#actfile").onchange = e => uploadActivity(e.target.files[0]);
   app.querySelector("#wrBtn").onclick = () => showWritings();
+  app.querySelector("#tAnn").onclick = () => showAnnTeacher();
+  app.querySelector("#tHw").onclick = () => showHwTeacher();
+  app.querySelector("#tStats").onclick = () => showStats(students);
   getDocs(query(collection(db, "writings"), where("status", "==", "pending")))
     .then(q => { const c = app.querySelector("#wrCount"); if (c) c.textContent = q.size ? `${q.size} جديدة` : "لا جديد"; })
     .catch(() => { const c = app.querySelector("#wrCount"); if (c) c.textContent = "—"; });
@@ -442,6 +492,130 @@ EB.loadDict = async () => {
   const d = await cachedDoc(doc(db, "bookPages", "dict"));
   return d.exists() ? d.data().map || {} : {};
 };
+
+// ---------- الإعلانات (الأستاذ) ----------
+const secOpts = (sel = "") => `<option value="">كل الشعب</option>` +
+  SECTIONS.map(s => `<option value="${s}" ${s === sel ? "selected" : ""}>شعبة ${s}</option>`).join("");
+const dateAr = t => t?.seconds ? new Date(t.seconds * 1000).toLocaleDateString("ar-IQ") : "";
+async function showAnnTeacher() {
+  EB.setPage("الإعلانات", "teacher", () => EB.showTeacher());
+  const list = await EB.loadAnnouncements();
+  app.innerHTML = `<div class="card">
+      <h2>${ic("bell")} إعلان جديد</h2>
+      <textarea class="field" id="aText" rows="3" maxlength="500" placeholder="مثلاً: امتحان الوحدة الثانية يوم الأحد"></textarea>
+      <select class="field" id="aSec">${secOpts()}</select>
+      <button class="primary" id="aSend">نشر الإعلان للطلاب</button><p id="aMsg"></p></div>
+    <div class="sect-h"><h2>الإعلانات المنشورة</h2></div>
+    ${list.length ? "" : `<div class="card muted center">لا توجد إعلانات.</div>`}
+    ${list.map(a => `<div class="card"><div style="white-space:pre-wrap">${esc(a.text)}</div>
+      <div class="title-row" style="margin-top:8px"><span class="muted">${a.section ? "شعبة " + esc(a.section) : "كل الشعب"} · ${dateAr(a.created)}</span>
+      <button class="grey" data-del="${a.id}" style="padding:6px 12px;border-radius:10px;border:0">${ic("trash")} حذف</button></div></div>`).join("")}`;
+  app.querySelector("#aSend").onclick = async e => {
+    const text = app.querySelector("#aText").value.trim();
+    if (!text) return;
+    e.currentTarget.disabled = true;
+    try { await addDoc(collection(db, "announcements"), { text, section: app.querySelector("#aSec").value, created: serverTimestamp() }); showAnnTeacher(); }
+    catch (err) { app.querySelector("#aMsg").innerHTML = `<div class="error">تعذّر النشر: ${esc(err.code)}</div>`; e.currentTarget.disabled = false; }
+  };
+  app.querySelectorAll("[data-del]").forEach(b => b.onclick = async () => {
+    if (!confirm("حذف الإعلان؟")) return;
+    try { await deleteDoc(doc(db, "announcements", b.dataset.del)); showAnnTeacher(); } catch (err) { alert("تعذّر الحذف: " + err.code); }
+  });
+}
+
+// ---------- الواجبات (الأستاذ) ----------
+async function showHwTeacher() {
+  EB.setPage("الواجبات", "teacher", () => EB.showTeacher());
+  app.innerHTML = `<div class="card center">⏳ جارٍ التحميل…</div>`;
+  const units = EB.getUnits();
+  const [list, res] = await Promise.all([EB.loadHomework(),
+    getDocs(query(collection(db, "results"), where("kind", "==", "hw"))).then(q => q.docs.map(d => d.data())).catch(() => [])]);
+  const lessonsOf = u => [...new Set((u?.quiz || []).map(q => q.lesson).filter(Boolean))].sort((a, b) => a - b);
+  const due = new Date(Date.now() + 3 * 864e5).toLocaleDateString("en-CA");
+  app.innerHTML = `<div class="card">
+      <h2>${ic("plus")} واجب جديد</h2>
+      <label>الوحدة</label><select class="field" id="hU">${units.map(u => `<option value="${u.number}">Unit ${u.number}</option>`).join("")}</select>
+      <label>الدرس</label><select class="field" id="hL"></select>
+      <label>عدد الأسئلة</label><input class="field en" id="hN" type="number" min="3" max="30" value="10">
+      <label>الشعبة</label><select class="field" id="hS">${secOpts()}</select>
+      <label>آخر موعد للحل</label><input class="field en" id="hD" type="date" value="${due}">
+      <button class="primary" id="hSend">إرسال الواجب</button><p id="hMsg"></p></div>
+    <div class="sect-h"><h2>الواجبات المرسلة</h2></div>
+    ${list.length ? "" : `<div class="card muted center">لا توجد واجبات.</div>`}
+    ${list.map(h => { const rs = res.filter(r => r.hwId === h.id);
+      const avg = rs.length ? Math.round(rs.reduce((s, r) => s + (r.percent || 0), 0) / rs.length) : 0;
+      return `<div class="card"><div class="title-row"><b>${esc(h.title)}</b><span class="pill">${h.section ? "شعبة " + esc(h.section) : "كل الشعب"}</span></div>
+        <div class="muted">${h.qs.length} أسئلة · آخر موعد <bdi>${esc(h.due)}</bdi> · حلّه <b>${rs.length}</b> طالب${rs.length ? ` · المعدل ${EB.pct(avg)}` : ""}</div>
+        ${rs.length ? `<details style="margin-top:8px"><summary class="muted">من حلّ؟</summary>${rs.sort((a, b) => b.percent - a.percent).map(r =>
+          `<div class="title-row" style="padding:4px 0"><span>${esc(r.name)} <span class="muted">· ${esc(r.section)}</span></span><b>${EB.pct(r.percent)}</b></div>`).join("")}</details>` : ""}
+        <button class="grey" data-del="${h.id}" style="margin-top:8px;padding:6px 12px;border-radius:10px;border:0">${ic("trash")} حذف</button></div>`; }).join("")}`;
+  const fillL = () => { const u = units.find(x => x.number == app.querySelector("#hU").value);
+    app.querySelector("#hL").innerHTML = `<option value="">كل الوحدة</option>` + lessonsOf(u).map(n => {
+      const r = (u.reading || []).find(p => p && p.lesson === n); return `<option value="${n}">الدرس ${n}${r ? " · " + esc(r.title) : ""}</option>`; }).join(""); };
+  fillL(); app.querySelector("#hU").onchange = fillL;
+  app.querySelector("#hSend").onclick = async e => {
+    const u = units.find(x => x.number == app.querySelector("#hU").value), L = +app.querySelector("#hL").value || 0;
+    const pool = u.quiz.filter(q => !L || q.lesson === L);
+    const n = Math.max(3, Math.min(30, +app.querySelector("#hN").value || 10));
+    const qs = pool.slice().sort(() => Math.random() - .5).slice(0, n).map(q => ({ q: q.q, options: q.options, answer: q.answer }));
+    if (!qs.length) return;
+    e.currentTarget.disabled = true;
+    const r = L && (u.reading || []).find(p => p && p.lesson === L);
+    try { await addDoc(collection(db, "homework"), { title: `Unit ${u.number}` + (L ? ` · ${r ? r.title : "Lesson " + L}` : ""),
+        unit: u.number, lesson: L, qs, section: app.querySelector("#hS").value, due: app.querySelector("#hD").value, created: serverTimestamp() });
+      showHwTeacher(); }
+    catch (err) { app.querySelector("#hMsg").innerHTML = `<div class="error">تعذّر الإرسال: ${esc(err.code)}</div>`; e.currentTarget.disabled = false; }
+  };
+  app.querySelectorAll("[data-del]").forEach(b => b.onclick = async () => {
+    if (!confirm("حذف الواجب؟")) return;
+    try { await deleteDoc(doc(db, "homework", b.dataset.del)); showHwTeacher(); } catch (err) { alert("تعذّر الحذف: " + err.code); }
+  });
+}
+
+// ---------- إحصائيات الشعب (الأستاذ) ----------
+function percentOf(p, units) {
+  if (!units.length) return 0;
+  return Math.round(units.reduce((s, u) => {
+    const quiz = (p?.quiz || {})[u.number] || 0;
+    const words = u.words.length ? u.words.filter(w => (p?.known || {})[w.en]).length / u.words.length * 100 : 0;
+    return s + (quiz + words) / 2; }, 0) / units.length);
+}
+async function showStats(students) {
+  EB.setPage("الإحصائيات", "teacher", () => EB.showTeacher());
+  app.innerHTML = `<div class="card center">⏳ جارٍ التحميل…</div>`;
+  const units = EB.getUnits();
+  const exams = await getDocs(query(collection(db, "results"), where("kind", "==", "exam"))).then(q => q.docs.map(d => d.data())).catch(() => []);
+  const week = Date.now() / 1000 - 7 * 86400;
+  const st = students.filter(s => s.status === "approved").map(s => {
+    const ex = exams.filter(e => e.userId === s.id);
+    return { ...s, pc: percentOf(s.progress, units), xp: s.progress?.xp || 0, seen: s.lastSeen?.seconds || 0,
+      exam: ex.length ? Math.max(...ex.map(e => e.percent || 0)) : null };
+  });
+  const avg = a => a.length ? Math.round(a.reduce((x, y) => x + y, 0) / a.length) : 0;
+  const ago = t => { if (!t) return "لم يدخل"; const d = Math.floor((Date.now() / 1000 - t) / 86400); return d < 1 ? "اليوم" : d === 1 ? "أمس" : `قبل ${d} أيام`; };
+  const secs = SECTIONS.map(sec => { const g = st.filter(s => s.section === sec); return { sec, g,
+    active: g.filter(s => s.seen > week).length, pc: avg(g.map(s => s.pc)), ex: avg(g.filter(s => s.exam !== null).map(s => s.exam)),
+    exN: g.filter(s => s.exam !== null).length }; }).filter(x => x.g.length);
+  const weak = st.filter(s => s.seen < week || s.pc < 20).sort((a, b) => a.seen - b.seen).slice(0, 20);
+  app.innerHTML = `<div class="card hero"><div class="eyebrow">كل الشعب</div>
+      <h2>${st.length} طالب مقبول</h2><div class="muted">نشِط هذا الأسبوع: ${st.filter(s => s.seen > week).length} · معدل الإنجاز ${EB.pct(avg(st.map(s => s.pc)))}</div></div>
+    <div class="sect-h"><h2>حسب الشعبة</h2></div>
+    <div class="ugrid">${secs.map(x => `<div class="utile" style="cursor:default">
+      <span class="utop"><span class="unum">${esc(x.sec)}</span><span class="ust">${x.g.length} طالب</span></span>
+      <b>معدل الإنجاز ${EB.pct(x.pc)}</b>${EB.bar(x.pc)}
+      <span class="muted">نشِط الأسبوع: ${x.active}/${x.g.length}</span>
+      <span class="muted">الامتحان الشامل: ${x.exN ? EB.pct(x.ex) + ` (${x.exN})` : "—"}</span></div>`).join("")}</div>
+    <div class="sect-h"><h2>يحتاجون متابعة</h2><span class="muted">غائب أسبوع أو إنجاز قليل</span></div>
+    <div class="card plist">${weak.length ? weak.map(s => `<div class="prow" style="display:block">
+      <div class="title-row"><b>${esc(s.name)} <span class="muted">· ${esc(s.section)}</span></b><span class="pct en">${s.pc}%</span></div>
+      <div class="pmeta"><span>آخر دخول: <b>${ago(s.seen)}</b></span><span>النقاط: <b class="en">${s.xp}</b></span></div></div>`).join("")
+      : `<div class="muted center" style="padding:12px">كل الطلاب بخير 👏</div>`}</div>
+    <div class="sect-h"><h2>الأوائل</h2></div>
+    <div class="card plist">${st.slice().sort((a, b) => b.pc - a.pc || b.xp - a.xp).slice(0, 10).map((s, i) => `<div class="prow">
+      <span class="unum">${i + 1}</span><div class="pmid"><div class="title-row"><b>${esc(s.name)} <span class="muted">· ${esc(s.section)}</span></b><span class="pct en">${s.pc}%</span></div>
+      <div class="pmeta"><span>الامتحان الشامل: <b>${s.exam === null ? "—" : EB.pct(s.exam)}</b></span><span>آخر دخول: <b>${ago(s.seen)}</b></span></div></div></div>`).join("")}</div>`;
+}
+
 // تصحيح كتابات الطلاب (مثل Busuu: الطالب يكتب والأستاذ يصحّح)
 let wrFilter = "pending";
 async function showWritings() {
@@ -497,6 +671,21 @@ async function showWritings() {
     };
     box.appendChild(div);
   });
+}
+async function uploadActivity(file) {
+  const msg = app.querySelector("#actmsg");
+  if (!file) return;
+  try {
+    const list = JSON.parse(await file.text());
+    const units = Array.isArray(list) ? list : [list];
+    let n = 0;
+    for (const a of units) {
+      if (!a.unit || !a.lessons) continue;
+      await setDoc(doc(db, "activity", "unit-" + a.unit), { unit: a.unit, data: JSON.stringify(a), updated: serverTimestamp() });
+      msg.textContent = `⏳ رفع نشاط الوحدة ${a.unit}…`; n++;
+    }
+    msg.innerHTML = `<div class="ok" style="padding:10px;border-radius:10px">${ic("check")} تم رفع نشاط ${n} وحدات.</div>`;
+  } catch (e) { msg.innerHTML = `<div class="error">تعذّر الرفع: ${esc(e.message || e.code)}</div>`; }
 }
 let dictAuto = false;
 async function buildDict() {

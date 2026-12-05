@@ -50,6 +50,11 @@ const ICON_PATHS = {
   unlock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/>',
   check:  '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
   x:      '<path d="M6 6l12 12M18 6 6 18"/>',
+  bell:   '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
+  chart:  '<path d="M3 3v18h18"/><path d="M7 16v-4M12 16V8M17 16v-7"/>',
+  clock:  '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  exam:   '<path d="M9 3h6l1 2h3v16H5V5h3z"/><path d="M9 12l2 2 4-4"/>',
+  pencil: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>',
   list:   '<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/>',
   down:   '<path d="m6 9 6 6 6-6"/>',
   up:     '<path d="m6 15 6-6 6 6"/>',
@@ -269,6 +274,7 @@ function showHome() {
   const cp = current ? unitPercent(current) : 0;
   const lessons = u => (u.reading || []).length;
   app.innerHTML = `
+    <div id="ann"></div>
     <div class="card hero home-hero">
       <div class="hero-row">
         <div style="flex:1;min-width:0">
@@ -293,6 +299,7 @@ function showHome() {
         ${bar(cp)}</span>
       <span class="go">${cp ? "تابع" : "ابدأ"}</span>
     </button>` : ""}
+    <div id="tasks"></div>
     <div class="sect-h"><h2>الوحدات</h2><span class="muted">${UNITS.length} وحدات</span></div>
     <div class="ugrid" id="path"></div>
     <div class="sect-h"><h2>أدوات إضافية</h2></div>
@@ -315,13 +322,150 @@ function showHome() {
     grid.appendChild(t);
   });
   showInstallButton();
+  loadHomeExtras();
 }
+
+// ---------- الإعلانات والمهام في الرئيسية ----------
+const ANN_KEY = "aj-ann-hidden";
+async function loadHomeExtras() {
+  const [anns, hws, mine] = await Promise.all([
+    EB.loadAnnouncements ? EB.loadAnnouncements() : [], EB.loadHomework ? EB.loadHomework() : [],
+    EB.loadMyResults ? EB.loadMyResults() : []]);
+  const annBox = document.getElementById("ann"), taskBox = document.getElementById("tasks");
+  if (!annBox || !taskBox) return; // انتقل الطالب لصفحة ثانية
+  let hidden = []; try { hidden = JSON.parse(localStorage.getItem(ANN_KEY) || "[]"); } catch (e) {}
+  anns.filter(a => !hidden.includes(a.id)).slice(0, 2).forEach(a => {
+    const el = document.createElement("div");
+    el.className = "card ann";
+    el.innerHTML = `<span class="ann-ic">${ic("bell")}</span><div class="ann-t"><b>إعلان من الأستاذ</b><div></div></div>
+      <button class="ann-x" aria-label="إخفاء">${ic("x")}</button>`;
+    el.querySelector(".ann-t div").textContent = a.text;
+    el.querySelector(".ann-x").onclick = () => { hidden.push(a.id); localStorage.setItem(ANN_KEY, JSON.stringify(hidden.slice(-50))); el.remove(); };
+    annBox.appendChild(el);
+  });
+  const done = new Set(mine.filter(r => r.kind === "hw").map(r => r.hwId));
+  const todayStr = new Date().toLocaleDateString("en-CA");
+  const open = hws.filter(h => !done.has(h.id));
+  const exams = mine.filter(r => r.kind === "exam");
+  const best = exams.length ? Math.max(...exams.map(r => r.percent || 0)) : null;
+  taskBox.innerHTML = `<div class="sect-h"><h2>مهامك</h2>${open.length ? `<span class="pill gold">${open.length} واجب</span>` : ""}</div>`;
+  open.forEach(h => {
+    const late = h.due && h.due < todayStr;
+    const b = document.createElement("button");
+    b.className = "card continue task";
+    b.innerHTML = `<span class="cnum" style="font-size:16px">${ic("list", 24)}</span>
+      <span class="info"><b>واجب: <span class="en">${esc(h.title)}</span></b>
+      <span class="muted">${h.qs.length} أسئلة · ${late ? `<span style="color:var(--bad)">متأخر — كان آخر موعد <bdi>${esc(h.due)}</bdi></span>` : `آخر موعد <bdi>${esc(h.due || "")}</bdi>`}</span></span>
+      <span class="go">حل</span>`;
+    b.onclick = () => runTest({ title: "واجب: " + h.title, questions: h.qs, kind: "hw", hwId: h.id, back: showHome });
+    taskBox.appendChild(b);
+  });
+  const ex = document.createElement("button");
+  ex.className = "card continue task";
+  ex.innerHTML = `<span class="cnum">${ic("exam", 26)}</span>
+    <span class="info"><b>الامتحان الشامل</b><span class="muted">${EXAM_N} سؤال من كل الوحدات · ${EXAM_MIN} دقيقة${best !== null ? ` · أعلى درجة ${pct(best)}` : ""}</span></span>
+    <span class="go">ابدأ</span>`;
+  ex.onclick = startExam;
+  taskBox.appendChild(ex);
+}
+
+// ---------- الامتحان الشامل (مثل الوزاري): أسئلة من كل الوحدات بوقت محدد ----------
+const EXAM_N = 40, EXAM_MIN = 45;
+function startExam() {
+  const units = openUnits().filter(u => u.quiz.length);
+  if (!units.length) return;
+  const shuffle = a => a.map(x => [Math.random(), x]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
+  const per = Math.ceil(EXAM_N / units.length);
+  const qs = shuffle(units.flatMap(u => shuffle(u.quiz).slice(0, per).map(q => ({ ...q, unit: u.number })))).slice(0, EXAM_N);
+  setPage("الامتحان الشامل", "home", showHome);
+  app.innerHTML = `<div class="card hero"><div class="eyebrow">مثل الامتحان الوزاري</div><h2>الامتحان الشامل</h2>
+      <div class="muted"><bdi>${qs.length}</bdi> سؤال من <bdi>${units.length}</bdi> وحدات · الوقت <bdi>${EXAM_MIN}</bdi> دقيقة</div></div>
+    <div class="card"><b>التعليمات</b><ul class="muted" style="margin:6px 0 0;padding-right:18px;line-height:1.9">
+      <li>ما تشوف الجواب الصحيح إلا بنهاية الامتحان، مثل الامتحان الحقيقي.</li>
+      <li>تگدر ترجع للأسئلة وتغيّر جوابك قبل التسليم.</li>
+      <li>إذا خلص الوقت، يتسلّم الامتحان تلقائياً.</li>
+      <li>درجتك توصل للأستاذ.</li></ul></div>
+    <button class="primary" id="go">ابدأ الامتحان</button>`;
+  app.querySelector("#go").onclick = () => runTest({ title: "الامتحان الشامل", questions: qs, kind: "exam", minutes: EXAM_MIN, back: showHome });
+}
+
+// اختبار بأسلوب الامتحان: بدون تصحيح فوري، مع تنقّل بين الأسئلة ومؤقّت اختياري
+function runTest({ title, questions, kind, hwId, minutes, back }) {
+  setPage(title.length > 22 ? title.slice(0, 22) + "…" : title, "home", () => { if (!submitted && answers.some(a => a !== null) && !confirm("تطلع بدون تسليم؟ راح تضيع إجاباتك.")) return; clearInterval(tm); back(); });
+  const answers = questions.map(() => null);
+  let i = 0, submitted = false, tm = null;
+  const end = minutes ? Date.now() + minutes * 60000 : 0;
+  const draw = () => {
+    const q = questions[i];
+    const left = end ? Math.max(0, Math.round((end - Date.now()) / 1000)) : 0;
+    app.innerHTML = `<div class="card">
+        <div class="title-row"><span class="muted">السؤال <bdi>${i + 1}</bdi> من <bdi>${questions.length}</bdi>${q.unit ? ` · <span class="en">Unit ${q.unit}</span>` : ""}</span>
+          ${end ? `<span class="timer en" id="tmr">${ic("clock")} ${String(left / 60 | 0).padStart(2, "0")}:${String(left % 60).padStart(2, "0")}</span>` : ""}</div>
+        ${bar(answers.filter(a => a !== null).length / questions.length * 100)}
+        <h3 class="en"></h3><div id="opts"></div></div>
+      <div class="qnav">${questions.map((_, k) => `<button class="${k === i ? "cur" : ""} ${answers[k] !== null ? "ans" : ""}" data-k="${k}">${k + 1}</button>`).join("")}</div>
+      <div class="row2"><button class="secondary" id="prev" ${i ? "" : "disabled"}>السابق</button>
+        ${i < questions.length - 1 ? `<button class="primary" id="next">التالي</button>` : `<button class="primary" id="sub">تسليم</button>`}</div>
+      ${i < questions.length - 1 ? `<button class="secondary" id="sub">تسليم الآن</button>` : ""}`;
+    app.querySelector("h3").textContent = q.q;
+    q.options.forEach((o, k) => {
+      const b = document.createElement("button");
+      b.className = "option" + (answers[i] === k ? " picked" : "");
+      b.innerHTML = `<span class="letter">${"ABCD"[k] || k + 1}</span><span class="opt-t"></span>`;
+      b.querySelector(".opt-t").textContent = o;
+      b.onclick = () => { answers[i] = k; if (i < questions.length - 1) { i++; } draw(); };
+      app.querySelector("#opts").appendChild(b);
+    });
+    app.querySelectorAll("[data-k]").forEach(b => b.onclick = () => { i = +b.dataset.k; draw(); });
+    app.querySelector("#prev").onclick = () => { i--; draw(); };
+    const nx = app.querySelector("#next"); if (nx) nx.onclick = () => { i++; draw(); };
+    app.querySelectorAll("#sub").forEach(b => b.onclick = () => {
+      const empty = answers.filter(a => a === null).length;
+      if (empty && !confirm(`باقي ${empty} سؤال بدون جواب. تسلّم؟`)) return;
+      finish();
+    });
+  };
+  async function finish() {
+    if (submitted) return; submitted = true; clearInterval(tm);
+    const score = questions.filter((q, k) => answers[k] === q.answer).length;
+    const percent = Math.round(score / questions.length * 100);
+    addXP(score * 2 + (percent >= 50 ? XP.lessonDone : 0));
+    if (percent >= 50) { confetti(); sfx("win"); }
+    app.innerHTML = `<div class="card result">${ring(percent, 110, 10)}
+        <h2 style="margin:12px 0 2px">${percent >= 90 ? "ممتاز!" : percent >= 50 ? "ناجح، أحسنت" : "تحتاج مراجعة"}</h2>
+        <div class="muted">صح <bdi>${score}</bdi> من <bdi>${questions.length}</bdi></div>
+        <div class="muted" id="sv" style="margin-top:6px">⏳ جارٍ إرسال الدرجة للأستاذ…</div></div>
+      <h2>مراجعة الإجابات</h2>
+      ${questions.map((q, k) => { const ok = answers[k] === q.answer; return `<div class="card en rv ${ok ? "ok" : "no"}">
+        <div>${esc(q.q)}</div>
+        ${ok ? `<b style="color:var(--good)">${ic("check")} ${esc(q.options[q.answer])}</b>` :
+          `<div style="color:var(--bad)">${ic("x")} ${answers[k] === null ? "بدون جواب" : esc(q.options[answers[k]])}</div>
+           <b style="color:var(--good)">${ic("check")} ${esc(q.options[q.answer])}</b>`}</div>`; }).join("")}
+      <button class="primary" id="home">الرجوع للرئيسية</button>`;
+    app.querySelector("#home").onclick = back;
+    const sv = app.querySelector("#sv");
+    try {
+      const r = EB.submitResult ? await EB.submitResult({ kind, hwId: hwId || "", score, total: questions.length, percent, title }) : "none";
+      sv.textContent = r === "ok" ? "✓ وصلت درجتك للأستاذ" : "حساب الأستاذ: الدرجة ما تنحفظ";
+    } catch (e) {
+      sv.textContent = kind === "hw" ? "سبق وحليت هذا الواجب، الدرجة الأولى هي المحسوبة" : "تعذّر إرسال الدرجة، تأكد من الإنترنت";
+    }
+  }
+  if (end) tm = setInterval(() => {
+    const el = document.getElementById("tmr");
+    const left = Math.max(0, Math.round((end - Date.now()) / 1000));
+    if (el) el.innerHTML = `${ic("clock")} ${String(left / 60 | 0).padStart(2, "0")}:${String(left % 60).padStart(2, "0")}`;
+    if (!left) finish();
+  }, 1000);
+  draw();
+}
+function esc(s) { return String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
 
 // =====================================================
 //  صفحة الوحدة مع التبويبات
 // =====================================================
 const TABS = [
-  ["book", "الكتاب", "pages"], ["reading", "قراءة", "book"], ["explain", "شرح", "teach"], ["words", "كلمات", "words"],
+  ["book", "الكتاب", "pages"], ["activity", "النشاط", "pencil"], ["reading", "قراءة", "book"], ["explain", "شرح", "teach"], ["words", "كلمات", "words"],
   ["video", "فيديو", "video"], ["quiz", "اختبار", "quiz"], ["summary", "ملخص", "notes"]
 ];
 
@@ -339,6 +483,7 @@ function showUnit(u, tab) {
 
   const content = document.getElementById("content");
   if (tab === "book")    showBook(u, content);
+  if (tab === "activity") showActivity(u, content);
   if (tab === "reading") showReading(u, content);
   if (tab === "explain") showExplain(u, content);
   if (tab === "words")   showWords(u, content);
@@ -436,6 +581,190 @@ function showWords(u, content) {
     div.querySelector(".speak").onclick = e => speak(w.en, e.currentTarget);
     content.appendChild(div);
   });
+}
+
+
+// =====================================================
+//  النشاط: تمارين كتاب النشاط التفاعلية (الحلول من دليل المدرس)
+// =====================================================
+const actCache = {};
+const normAns = s => String(s || "").toLowerCase().replace(/[’‘`´]/g, "'").replace(/[“”]/g, '"')
+  .replace(/[.,!?;:"()]/g, " ").replace(/\s+/g, " ").trim();
+function actKey(u, li, id) { return u.number + "-" + li + "-" + id; }
+function actDone(key, score, total) {
+  progress.activity = progress.activity || {};
+  const pc = Math.round(score / total * 100);
+  if (pc > (progress.activity[key] || 0)) { progress.activity[key] = pc; save(); }
+}
+async function showActivity(u, content) {
+  content.innerHTML = `<div class="card center muted">⏳ جارٍ تحميل النشاط…</div>`;
+  let A = actCache[u.number];
+  if (A === undefined) { A = actCache[u.number] = EB.loadActivity ? await EB.loadActivity(u.number) : null; }
+  if (!A || !A.lessons) { content.innerHTML = `<div class="card muted center">نشاط هذه الوحدة لم يُرفع بعد.</div>`; return; }
+  progress.activity = progress.activity || {};
+  content.innerHTML = `<div class="muted" style="margin:2px 2px 10px">اختر الدرس من كتاب النشاط:</div>`;
+  A.lessons.forEach((L, li) => {
+    const ex = L.ex.filter(e => e.type !== "class" && e.type !== "read");
+    const done = ex.filter(e => (progress.activity[actKey(u, li, e.id)] || 0) >= 50).length;
+    const b = document.createElement("button");
+    b.className = "card unit";
+    b.innerHTML = `<span class="num">${done === ex.length && ex.length ? ic("check", 22) : li + 1}</span>
+      <span class="info"><b class="en">${esc(L.title)}</b>
+      <div class="muted">${L.lit ? `<span class="pill gold">أدب</span> ` : ""}صفحة <bdi>${L.page}</bdi> · <bdi>${ex.length}</bdi> تمارين${done ? ` · أنجزت <bdi>${done}</bdi>` : ""}</div></span>${CHEV}`;
+    b.onclick = () => showActLesson(u, A, li, content);
+    content.appendChild(b);
+  });
+}
+function showActLesson(u, A, li, content) {
+  const L = A.lessons[li];
+  content.innerHTML = `<button class="act-back" id="actBack">→ كل دروس النشاط</button>
+    <div class="card hero" style="padding:14px 16px"><div class="eyebrow">Activity Book · صفحة <bdi>${L.page}</bdi></div><h2 class="en" style="font-size:17px">${esc(L.title)}</h2></div>
+    <div id="exs"></div>
+    <div class="row2">${li > 0 ? `<button class="secondary" id="prevL">الدرس السابق</button>` : "<span></span>"}
+      ${li < A.lessons.length - 1 ? `<button class="primary" id="nextL">الدرس التالي</button>` : ""}</div>`;
+  content.querySelector("#actBack").onclick = () => showActivity(u, content);
+  const pv = content.querySelector("#prevL"); if (pv) pv.onclick = () => { showActLesson(u, A, li - 1, content); window.scrollTo(0, 0); };
+  const nx = content.querySelector("#nextL"); if (nx) nx.onclick = () => { showActLesson(u, A, li + 1, content); window.scrollTo(0, 0); };
+  const box = content.querySelector("#exs");
+  L.ex.forEach(e => box.appendChild(renderEx(u, li, e)));
+}
+function renderEx(u, li, e) {
+  const key = actKey(u, li, e.id);
+  const card = document.createElement("div");
+  card.className = "card ex";
+  const best = (progress.activity || {})[key];
+  card.innerHTML = `<div class="ex-h"><span class="ex-id en">${esc(e.id)}</span><b class="en">${esc(e.title)}</b></div>
+    ${best !== undefined && e.type !== "write" && e.type !== "read" ? `<div class="muted" style="font-size:12px;margin:-4px 0 6px">أفضل نتيجة: ${pct(best)}</div>` : ""}
+    ${e.box ? `<div class="ex-box en">${esc(e.box)}</div>` : ""}<div class="ex-b"></div>`;
+  const b = card.querySelector(".ex-b");
+  const finish = (score, total) => {
+    actDone(key, score, total);
+    addXP(score * 2);
+    const r = document.createElement("div");
+    r.className = "ex-res " + (score === total ? "ok" : score >= total / 2 ? "mid" : "no");
+    r.innerHTML = `${score === total ? "ممتاز! كلها صح" : "صح"} <bdi>${score}</bdi> من <bdi>${total}</bdi>`;
+    if (score === total) sfx("win"); else sfx(score ? "good" : "bad");
+    return r;
+  };
+  if (e.type === "read") {
+    card.classList.add("lit-read");
+    b.innerHTML = (e.story ? `<div class="lit-story"><b>The story so far …</b><p class="en"></p></div>` : "") +
+      `<div class="lit-text en"></div>` +
+      (e.gloss && e.gloss.length ? `<details class="lit-gloss"><summary>Glossary · معاني الكلمات</summary>${e.gloss.map(g => `<div class="en">${esc(g)}</div>`).join("")}</details>` : "");
+    if (e.story) b.querySelector(".lit-story p").textContent = e.story;
+    const tx = b.querySelector(".lit-text");
+    e.paras.forEach(p => {
+      if (p.startsWith("## ")) { tx.insertAdjacentHTML("beforeend", `<h4 class="lit-h">${esc(p.slice(3))}</h4>`); return; }
+      const el = document.createElement("p");
+      el.className = "lit-p"; el.textContent = p.replace(/\*/g, "");
+      el.onclick = () => openReader(el.textContent, null);
+      tx.appendChild(el);
+    });
+    tx.insertAdjacentHTML("afterbegin", `<div class="muted" style="font-size:12.5px;margin-bottom:6px">اضغط على أي فقرة حتى تسمعها وتترجم كلماتها.</div>`);
+  } else if (e.type === "class") {
+    b.innerHTML = `<div class="ex-class">${ic("teach")} تمرين صفّي أو شفهي، تسويه وية زميلك بالصف.</div>`;
+  } else if (e.type === "gap") {
+    e.items.forEach((it, k) => {
+      const row = document.createElement("div");
+      row.className = "ex-it en";
+      const parts = it.t.split("___");
+      row.innerHTML = `<span class="ex-n">${k + 1}</span><span class="ex-t">` + parts.map((p, j) => esc(p) +
+        (j < parts.length - 1 ? `<input class="gapin" data-k="${k}" data-j="${j}" autocomplete="off" autocapitalize="off" spellcheck="false">` : "")).join("") + `</span>`;
+      if (parts.length === 1) row.querySelector(".ex-t").insertAdjacentHTML("beforeend", `<input class="gapin wide" data-k="${k}" data-j="0" autocomplete="off" autocapitalize="off" spellcheck="false">`);
+      b.appendChild(row);
+    });
+    b.querySelectorAll(".gapin").forEach(inp => { const n = Math.max(6, Math.min(28, ...[].concat(e.items[+inp.dataset.k].a[+inp.dataset.j]).map(x => x.length))); if (!inp.classList.contains("wide")) inp.style.width = (n * 0.62 + 1.2) + "em"; });
+    const chk = document.createElement("button");
+    chk.className = "primary"; chk.textContent = "تحقّق";
+    chk.onclick = () => {
+      let score = 0, total = 0;
+      e.items.forEach((it, k) => {
+        it.a.forEach((acc, j) => {
+          total++;
+          const inp = b.querySelector(`.gapin[data-k="${k}"][data-j="${j}"]`);
+          const okList = [].concat(acc).map(normAns);
+          const ok = okList.includes(normAns(inp.value));
+          inp.classList.remove("ok", "no"); inp.classList.add(ok ? "ok" : "no");
+          const old = inp.nextElementSibling; if (old && old.classList.contains("fix")) old.remove();
+          if (ok) score++; else inp.insertAdjacentHTML("afterend", `<span class="fix">${esc([].concat(acc)[0])}</span>`);
+        });
+      });
+      const old = card.querySelector(".ex-res"); if (old) old.remove();
+      chk.after(finish(score, total));
+    };
+    b.appendChild(chk);
+  } else if (e.type === "listen") {
+    const lb = document.createElement("div");
+    lb.className = "ex-listen";
+    lb.innerHTML = `<button class="secondary" data-play>${ic("volume")} استمع</button><button class="secondary" data-tr>اعرض النص</button>
+      <div class="ex-script en" hidden>${e.script.map(x => `<p>${esc(x)}</p>`).join("")}</div>`;
+    lb.querySelector("[data-play]").onclick = ev => speak(e.script.join(" "), ev.currentTarget);
+    lb.querySelector("[data-tr]").onclick = ev => { const sc = lb.querySelector(".ex-script"); sc.hidden = !sc.hidden; ev.currentTarget.textContent = sc.hidden ? "اعرض النص" : "اخفِ النص"; };
+    b.appendChild(lb);
+    [["choice", e.items], ["gap", e.gaps], ["write", e.write]].forEach(([type, items]) => {
+      if (!items || !items.length) return;
+      const sub = renderEx(u, li, { id: e.id, type, items, title: "" });
+      b.appendChild(sub.querySelector(".ex-b"));
+    });
+  } else if (e.type === "choice") {
+    let answered = 0, score = 0;
+    e.items.forEach((it, k) => {
+      const row = document.createElement("div");
+      row.className = "ex-it en";
+      row.innerHTML = `<div><span class="ex-n">${k + 1}</span>${esc(it.t)}</div><div class="ex-opts"></div>`;
+      it.o.forEach((o, j) => {
+        const ob = document.createElement("button");
+        ob.className = "ex-opt"; ob.textContent = o;
+        ob.onclick = () => {
+          row.querySelectorAll(".ex-opt").forEach(x => x.disabled = true);
+          row.querySelectorAll(".ex-opt")[it.a].classList.add("ok");
+          if (j === it.a) score++; else ob.classList.add("no");
+          if (++answered === e.items.length) b.appendChild(finish(score, e.items.length));
+        };
+        row.querySelector(".ex-opts").appendChild(ob);
+      });
+      b.appendChild(row);
+    });
+  } else if (e.type === "sort") {
+    const names = Object.keys(e.sets);
+    const words = Object.entries(e.sets).flatMap(([s, ws]) => ws.map(w => [w, s])).sort(() => Math.random() - .5);
+    const grid = document.createElement("div");
+    grid.className = "ex-sortg";
+    words.forEach(([w], k) => {
+      const row = document.createElement("div");
+      row.className = "ex-sort";
+      row.innerHTML = `<b class="en">${esc(w)}</b><select class="en" data-k="${k}"><option value="">اختر…</option>${names.map(n => `<option>${esc(n)}</option>`).join("")}</select>`;
+      grid.appendChild(row);
+    });
+    b.appendChild(grid);
+    const chk = document.createElement("button");
+    chk.className = "primary"; chk.textContent = "تحقّق";
+    chk.onclick = () => {
+      let score = 0;
+      words.forEach(([w, s], k) => {
+        const sel = b.querySelector(`select[data-k="${k}"]`);
+        const ok = sel.value === s; if (ok) score++;
+        sel.classList.remove("ok", "no"); sel.classList.add(ok ? "ok" : "no");
+        const row = sel.parentElement, old = row.querySelector(".fix"); if (old) old.remove();
+        if (!ok) row.insertAdjacentHTML("beforeend", `<span class="fix en">${esc(s)}</span>`);
+      });
+      const old = card.querySelector(".ex-res"); if (old) old.remove();
+      chk.after(finish(score, words.length));
+    };
+    b.appendChild(chk);
+  } else if (e.type === "write") {
+    e.items.forEach((it, k) => {
+      const row = document.createElement("div");
+      row.className = "ex-it";
+      row.innerHTML = `<div class="en"><span class="ex-n">${k + 1}</span>${esc(it.t)}</div>
+        <textarea class="field en" dir="ltr" rows="${it.m && it.m.length < 90 ? 2 : 5}" placeholder="Write your answer…"></textarea>
+        ${it.m ? `<button class="ex-show">اعرض نموذج الإجابة</button><div class="ex-model en" hidden>${esc(it.m)}</div>` : `<div class="muted" style="font-size:12.5px">كتابة حرة، اعرضها على الأستاذ.</div>`}`;
+      const sh = row.querySelector(".ex-show");
+      if (sh) sh.onclick = () => { row.querySelector(".ex-model").hidden = false; sh.remove(); actDone(key, 1, 1); };
+      b.appendChild(row);
+    });
+  }
+  return card;
 }
 
 // الفيديو: يقبل رابط يوتيوب أو ملف mp4
@@ -828,6 +1157,7 @@ document.querySelectorAll("nav button").forEach(b => b.onclick = () => PAGES[b.d
 const EB = window.EB = {
   setPage, bar, pct, showHome,
   setUnits(list) { UNITS = list; },
+  getUnits() { return UNITS; },
   // يدمج تقدّم الطالب المحفوظ في حسابه مع المحفوظ على الجهاز (يأخذ الأفضل)
   loadProgress(remote) {
     if (!remote) return;
