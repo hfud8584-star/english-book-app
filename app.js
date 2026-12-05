@@ -465,7 +465,7 @@ function esc(s) { return String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;"
 //  صفحة الوحدة مع التبويبات
 // =====================================================
 const TABS = [
-  ["book", "الكتاب", "pages"], ["activity", "النشاط", "pencil"], ["reading", "قراءة", "book"], ["explain", "شرح", "teach"], ["words", "كلمات", "words"],
+  ["book", "الكتاب", "pages"], ["activity", "النشاط", "pencil"], ["wizari", "وزاري", "exam"], ["reading", "قراءة", "book"], ["explain", "شرح", "teach"], ["words", "كلمات", "words"],
   ["video", "فيديو", "video"], ["quiz", "اختبار", "quiz"], ["summary", "ملخص", "notes"]
 ];
 
@@ -484,6 +484,7 @@ function showUnit(u, tab) {
   const content = document.getElementById("content");
   if (tab === "book")    showBook(u, content);
   if (tab === "activity") showActivity(u, content);
+  if (tab === "wizari") showWizari(u, content);
   if (tab === "reading") showReading(u, content);
   if (tab === "explain") showExplain(u, content);
   if (tab === "words")   showWords(u, content);
@@ -765,6 +766,104 @@ function renderEx(u, li, e) {
     });
   }
   return card;
+}
+
+
+// =====================================================
+//  وزاري: أسئلة الامتحانات الوزارية السابقة لكل وحدة
+// =====================================================
+function yearsLabel(y) {
+  return String(y || "").split(/\s*,\s*/).filter(Boolean).map(x => {
+    const [yr, r] = x.split("/");
+    return `<span class="yr">${yr}${r && +r <= 3 ? "/" + r : ""}</span>`;
+  }).join("");
+}
+async function showWizari(u, content) {
+  content.innerHTML = `<div class="card center muted">⏳ جارٍ التحميل…</div>`;
+  let A = actCache[u.number];
+  if (A === undefined) { A = actCache[u.number] = EB.loadActivity ? await EB.loadActivity(u.number) : null; }
+  const T = A && A.wizari;
+  if (!T || !T.length) { content.innerHTML = `<div class="card muted center">لا توجد أسئلة وزارية لهذه الوحدة بعد.</div>`; return; }
+  progress.wizari = progress.wizari || {};
+  const total = T.reduce((s, t) => s + t.items.length, 0);
+  content.innerHTML = `<div class="card hero" style="padding:14px 16px"><div class="eyebrow">أسئلة الامتحانات الوزارية</div>
+    <h2 style="font-size:17px">${total} سؤال وزاري من 2014 إلى 2026</h2><div class="muted">اختر الموضوع، وكل سؤال مكتوب عليه سنة ودور الامتحان.</div></div>`;
+  T.forEach((t, ti) => {
+    const done = t.items.filter((_, k) => progress.wizari[u.number + "-" + ti + "-" + k]).length;
+    const b = document.createElement("button");
+    b.className = "card unit";
+    b.innerHTML = `<span class="num">${done === t.items.length ? ic("check", 22) : ti + 1}</span>
+      <span class="info"><b class="en">${esc(t.topic)}</b><div class="muted"><bdi>${t.items.length}</bdi> سؤال${done ? ` · حليت صح <bdi>${done}</bdi>` : ""}</div>${bar(done / t.items.length * 100)}</span>${CHEV}`;
+    b.onclick = () => showWizTopic(u, T, ti, content);
+    content.appendChild(b);
+  });
+}
+function wizCorrect(it, val) {
+  const v = normAns(val);
+  if (!v) return false;
+  if ((it.a || []).some(a => normAns(a) === v)) return true;
+  let pos = 0;
+  for (const p of it.p) {
+    const q = normAns(p), i = (" " + v + " ").indexOf(" " + q + " ", pos);
+    const j = i < 0 ? v.indexOf(q, pos) : i;
+    if (j < 0) return false;
+    pos = j + q.length;
+  }
+  return true;
+}
+function showWizTopic(u, T, ti, content) {
+  const t = T[ti];
+  content.innerHTML = `<button class="act-back" id="wzBack">→ كل المواضيع</button>
+    <div class="card hero" style="padding:14px 16px"><div class="eyebrow">وزاري · <bdi>${t.items.length}</bdi> سؤال</div><h2 class="en" style="font-size:17px">${esc(t.topic)}</h2></div>
+    <div id="wz"></div>
+    <div class="row2">${ti > 0 ? `<button class="secondary" id="wzPrev">الموضوع السابق</button>` : "<span></span>"}
+      ${ti < T.length - 1 ? `<button class="primary" id="wzNext">الموضوع التالي</button>` : ""}</div>`;
+  content.querySelector("#wzBack").onclick = () => showWizari(u, content);
+  const pv = content.querySelector("#wzPrev"); if (pv) pv.onclick = () => { showWizTopic(u, T, ti - 1, content); window.scrollTo(0, 0); };
+  const nx = content.querySelector("#wzNext"); if (nx) nx.onclick = () => { showWizTopic(u, T, ti + 1, content); window.scrollTo(0, 0); };
+  const box = content.querySelector("#wz");
+  t.items.forEach((it, k) => {
+    const key = u.number + "-" + ti + "-" + k;
+    const card = document.createElement("div");
+    card.className = "card ex wz";
+    card.innerHTML = `<div class="wz-top"><span class="ex-n">${k + 1}</span><span class="yrs">${yearsLabel(it.y)}</span>${progress.wizari[key] ? `<span class="wz-ok">${ic("check", 16)}</span>` : ""}</div>
+      <div class="en wz-q"></div><div class="wz-b"></div>`;
+    card.querySelector(".wz-q").textContent = it.t;
+    const b = card.querySelector(".wz-b");
+    const mark = ok => {
+      if (ok && !progress.wizari[key]) { progress.wizari[key] = 1; addXP(XP.correct); save(); }
+      sfx(ok ? "good" : "bad");
+    };
+    if (it.k === "c") {
+      const ops = document.createElement("div"); ops.className = "ex-opts";
+      it.o.forEach((o, j) => {
+        const ob = document.createElement("button");
+        ob.className = "ex-opt"; ob.textContent = o;
+        ob.onclick = () => {
+          ops.querySelectorAll(".ex-opt").forEach(x => x.disabled = true);
+          ops.children[it.a].classList.add("ok");
+          if (j !== it.a) ob.classList.add("no");
+          mark(j === it.a);
+        };
+        ops.appendChild(ob);
+      });
+      b.appendChild(ops);
+    } else {
+      b.innerHTML = `<input class="gapin wide" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="اكتب الجواب…">
+        <div class="wz-btns"><button class="wz-chk">تحقّق</button><button class="ex-show">اعرض الجواب</button></div><div class="wz-res"></div>`;
+      const inp = b.querySelector("input"), res = b.querySelector(".wz-res");
+      const ans = (it.a && it.a[0]) || it.p.join(" … ");
+      b.querySelector(".wz-chk").onclick = () => {
+        const ok = wizCorrect(it, inp.value);
+        inp.classList.remove("ok", "no"); inp.classList.add(ok ? "ok" : "no");
+        res.innerHTML = ok ? `<div class="ex-res ok">صح! أحسنت</div>` : `<div class="ex-res no">مو صح. حاول مرة ثانية أو اعرض الجواب.</div>`;
+        mark(ok);
+      };
+      inp.onkeydown = e => { if (e.key === "Enter") b.querySelector(".wz-chk").click(); };
+      b.querySelector(".ex-show").onclick = () => { res.innerHTML = `<div class="ex-model en"></div>`; res.firstChild.textContent = ans; };
+    }
+    box.appendChild(card);
+  });
 }
 
 // الفيديو: يقبل رابط يوتيوب أو ملف mp4
