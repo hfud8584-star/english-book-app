@@ -68,6 +68,22 @@ service cloud.firestore {
       allow update, delete: if isTeacher();
     }
 
+    // تمارين كتاب النشاط
+    match /activity/{id} {
+      allow read:  if isTeacher() || approved();
+      allow write: if isTeacher();
+    }
+
+    // إعلانات الأستاذ والواجبات: يقرؤها المقبولون، ويكتبها الأستاذ فقط
+    match /announcements/{id} {
+      allow read:  if isTeacher() || approved();
+      allow write: if isTeacher();
+    }
+    match /homework/{id} {
+      allow read:  if isTeacher() || approved();
+      allow write: if isTeacher();
+    }
+
     // الدرجات: الطالب يرى درجته فقط، والأستاذ يرى الجميع
     match /results/{resultId} {
       allow read:   if isTeacher()
