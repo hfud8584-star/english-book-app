@@ -589,6 +589,22 @@ function showWords(u, content) {
 //  النشاط: تمارين كتاب النشاط التفاعلية (الحلول من دليل المدرس)
 // =====================================================
 const actCache = {};
+// يحمّل النشاط مرة وحدة، وما يحتفظ بالنتيجة إذا كانت فارغة أو بيها خطأ حتى يعيد المحاولة
+async function getAct(u) {
+  if (actCache[u.number]) return actCache[u.number];
+  const A = EB.loadActivity ? await EB.loadActivity(u.number) : null;
+  if (A && !A.error) actCache[u.number] = A;
+  return A;
+}
+function actFail(A, content, retry, emptyMsg) {
+  if (A && A.error) {
+    const m = A.error === "denied" ? "حسابك غير مفعّل لهذا القسم. راجع الأستاذ." : "تعذّر التحميل. تأكد من الإنترنت.";
+    content.innerHTML = `<div class="card center"><div class="muted">${m}</div><button class="secondary" style="margin-top:10px" id="actRetry">إعادة المحاولة</button></div>`;
+  } else {
+    content.innerHTML = `<div class="card center"><div class="muted">${emptyMsg}</div><button class="secondary" style="margin-top:10px" id="actRetry">تحديث</button></div>`;
+  }
+  content.querySelector("#actRetry").onclick = retry;
+}
 const normAns = s => String(s || "").toLowerCase().replace(/[’‘`´]/g, "'").replace(/[“”]/g, '"')
   .replace(/[.,!?;:"()]/g, " ").replace(/\s+/g, " ").trim();
 function actKey(u, li, id) { return u.number + "-" + li + "-" + id; }
@@ -599,9 +615,8 @@ function actDone(key, score, total) {
 }
 async function showActivity(u, content) {
   content.innerHTML = `<div class="card center muted">⏳ جارٍ تحميل النشاط…</div>`;
-  let A = actCache[u.number];
-  if (A === undefined) { A = actCache[u.number] = EB.loadActivity ? await EB.loadActivity(u.number) : null; }
-  if (!A || !A.lessons) { content.innerHTML = `<div class="card muted center">نشاط هذه الوحدة لم يُرفع بعد.</div>`; return; }
+  const A = await getAct(u);
+  if (!A || A.error || !A.lessons) return actFail(A, content, () => showActivity(u, content), "نشاط هذه الوحدة لم يُرفع بعد.");
   progress.activity = progress.activity || {};
   content.innerHTML = `<div class="muted" style="margin:2px 2px 10px">اختر الدرس من كتاب النشاط:</div>`;
   A.lessons.forEach((L, li) => {
@@ -780,10 +795,9 @@ function yearsLabel(y) {
 }
 async function showWizari(u, content) {
   content.innerHTML = `<div class="card center muted">⏳ جارٍ التحميل…</div>`;
-  let A = actCache[u.number];
-  if (A === undefined) { A = actCache[u.number] = EB.loadActivity ? await EB.loadActivity(u.number) : null; }
+  const A = await getAct(u);
   const T = A && A.wizari;
-  if (!T || !T.length) { content.innerHTML = `<div class="card muted center">لا توجد أسئلة وزارية لهذه الوحدة بعد.</div>`; return; }
+  if (!T || !T.length) return actFail(A, content, () => showWizari(u, content), "لا توجد أسئلة وزارية لهذه الوحدة بعد.");
   progress.wizari = progress.wizari || {};
   const total = T.reduce((s, t) => s + t.items.length, 0);
   content.innerHTML = `<div class="card hero" style="padding:14px 16px"><div class="eyebrow">أسئلة الامتحانات الوزارية</div>

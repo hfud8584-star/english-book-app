@@ -16,7 +16,7 @@ import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup,
          from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { initializeFirestore, getFirestore, persistentLocalCache, doc, getDoc, setDoc, updateDoc,
          deleteDoc, onSnapshot, collection, getDocs, serverTimestamp, deleteField,
-         getDocFromCache, query, where, addDoc }
+         getDocFromCache, getDocFromServer, query, where, addDoc }
          from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const app = document.getElementById("app");
@@ -43,9 +43,13 @@ const CACHE_KEY = "english-book-units";   // نسخة من المحتوى للع
 // رقم خاص بهذا الجهاز: الحساب يُربط بأول جهاز يدخل منه، ولا يفتح على جهاز ثاني
 // إلا إذا فكّ الأستاذ الربط (حتى لا يتشارك أكثر من طالب نفس الحساب)
 const DEVICE_KEY = "eb-device";
-const DEVICE = localStorage.getItem(DEVICE_KEY) || (() => {
-  const id = (crypto.randomUUID ? crypto.randomUUID() : Date.now() + "-" + Math.random().toString(36).slice(2));
-  localStorage.setItem(DEVICE_KEY, id);
+const DEVICE = (() => {
+  let id = null;
+  try { id = localStorage.getItem(DEVICE_KEY); } catch (e) {}
+  if (!id) {
+    id = (crypto.randomUUID ? crypto.randomUUID() : Date.now() + "-" + Math.random().toString(36).slice(2));
+    try { localStorage.setItem(DEVICE_KEY, id); } catch (e) {}
+  }
   return id;
 })();
 
@@ -281,9 +285,15 @@ EB.submitResult = async r => {
 };
 
 // تمارين كتاب النشاط: مجموعة activity، مستند لكل وحدة
+// النشاط: نجيب أحدث نسخة من السيرفر أولاً، وإذا ماكو إنترنت نستعمل النسخة المحفوظة بالجهاز
 EB.loadActivity = async n => {
-  try { const d = await cachedDoc(doc(db, "activity", "unit-" + n)); return d.exists() ? JSON.parse(d.data().data) : null; }
-  catch (e) { return null; }
+  const ref = doc(db, "activity", "unit-" + n);
+  const parse = d => d.exists() ? JSON.parse(d.data().data) : null;
+  try { return parse(await getDocFromServer(ref)); }
+  catch (e) {
+    try { const c = await getDocFromCache(ref); if (c.exists()) return parse(c); } catch (e2) {}
+    return { error: e.code === "permission-denied" ? "denied" : "offline" };
+  }
 };
 
 // الوحدات محفوظة في Firebase: مجموعة content، مستند لكل وحدة
