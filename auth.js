@@ -131,7 +131,7 @@ function showLogin() {
       <p class="muted" style="font-size:12px;margin-top:-6px">تصميم الأستاذ أحمد العلي</p>
       <p class="muted">ادخل باسم المستخدم والرقم السري اللي أعطاك إياهم الأستاذ.</p>
 
-      <label>اسم المستخدم أو الإيميل</label>
+      <label>اسم المستخدم</label>
       <input class="field en" id="user" dir="ltr" autocomplete="username" autocapitalize="none" maxlength="60">
       <label>الرقم السري</label>
       <input class="field en" id="pass" dir="ltr" type="password" autocomplete="current-password" maxlength="60">
