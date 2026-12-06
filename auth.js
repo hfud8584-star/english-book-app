@@ -126,6 +126,10 @@ onAuthStateChanged(auth, async user => {
 function showLogin() {
   screen(`
     <div class="card center">
+      <div class="ayah" style="font-family:'Amiri','Traditional Arabic','Times New Roman',serif;font-size:19px;line-height:1.9;color:#7a5a12;margin:-2px 0 12px;padding-bottom:10px;border-bottom:1px solid rgba(122,90,18,.18)">
+        ﴿ يَرْفَعِ اللَّهُ الَّذِينَ آمَنُوا مِنكُمْ وَالَّذِينَ أُوتُوا الْعِلْمَ دَرَجَاتٍ ﴾
+        <div style="font-family:inherit;font-size:12px;color:#9a8a6a;margin-top:2px">سورة المجادلة: 11</div>
+      </div>
       <img class="logo big-logo" src="icon-192.png" alt="AJ English" style="display:block">
       <h2 style="font-size:24px;margin-bottom:2px">AJ English</h2>
       <p class="muted" style="font-size:12px;margin-top:-6px">تصميم الأستاذ أحمد العلي</p>
