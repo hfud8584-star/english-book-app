@@ -511,7 +511,7 @@
     <div id="chips" style="display:none"></div>
   </header>
 
-  <main id="app"><div class="card center">⏳ جارٍ التحميل…</div></main>
+  <main id="app"><div class="card center" id="boot">⏳ جارٍ التحميل…</div></main>
 
   <nav style="display:none">
     <button data-page="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>الرئيسية</button>
@@ -522,6 +522,27 @@
   </nav>
 
   <!-- ===== JavaScript ===== -->
+  <!-- مراقب التشغيل: إذا علق التطبيق على «جارٍ التحميل» نوضح السبب ونعطي حلاً بدل الانتظار للأبد -->
+  <script>
+    window.__bootErr = [];
+    addEventListener("error", e => { var m = e.message || (e.target && (e.target.src || e.target.href)) || "error"; if (!/fonts\.g/.test(m)) __bootErr.push(m); }, true);
+    addEventListener("unhandledrejection", e => __bootErr.push(String(e.reason && (e.reason.code || e.reason.message) || e.reason)));
+    setTimeout(function () {
+      if (!document.getElementById("boot")) return;
+      var ua = navigator.userAgent, inApp = /FBAN|FBAV|Instagram|Telegram|wv\)|HeyTap|OppoBrowser|RealmeBrowser|HeytapBrowser/i.test(ua);
+      var e = __bootErr.slice(-3).join(" · ").replace(/[<>&]/g, "");
+      document.getElementById("app").innerHTML =
+        '<div class="card center"><div style="font-size:34px">⚠️</div>' +
+        '<b>التطبيق ما اشتغل على هذا المتصفح</b>' +
+        '<p class="muted">' + (navigator.onLine === false ? "الجهاز غير متصل بالإنترنت. اتصل ثم اضغط «إعادة المحاولة»." :
+          "افتح الرابط بمتصفح <b>Google Chrome</b>: اضغط على النقاط الثلاث ⋮ ثم «فتح في Chrome»، أو انسخ الرابط والصقه في Chrome.") + '</p>' +
+        (/Android/i.test(ua) && !/Chrome\/[0-9.]+ Mobile Safari\/[0-9.]+$/.test(ua) || inApp ?
+          '<a class="primary" style="display:block;text-decoration:none;margin-bottom:8px" href="intent://' + location.host + location.pathname + '#Intent;scheme=https;package=com.android.chrome;end">فتح في Chrome</a>' : '') +
+        '<button class="' + (/Android/i.test(ua) ? "secondary" : "primary") + '" onclick="location.replace(location.pathname + \'?r=\' + Date.now())">إعادة المحاولة</button>' +
+        '<button class="secondary" style="margin-top:8px" onclick="navigator.clipboard && navigator.clipboard.writeText(location.origin + location.pathname).then(function(){alert(\'تم نسخ الرابط\')})">نسخ الرابط</button>' +
+        '<p class="muted" style="font-size:11px;direction:ltr;margin-top:12px;word-break:break-all">' + (inApp ? "in-app browser · " : "") + (e || "timeout") + '</p></div>';
+    }, 20000);
+  </script>
   <script src="app.js"></script>                 <!-- طريقة عمل التطبيق -->
   <script type="module" src="auth.js"></script>  <!-- تسجيل الدخول وموافقة الأستاذ -->
 
