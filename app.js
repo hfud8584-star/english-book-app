@@ -494,32 +494,67 @@ function showUnit(u, tab) {
 }
 
 // الشرح: لكل درس بطاقة تُفتح عند الضغط عليها
-// u.explain = [ { lesson: رقم الدرس، title: العنوان، html: نص الشرح } ]
-function showExplain(u, content) {
-  const list = u.explain || [];
-  if (!list.length) {
+// u.explain = [ { lesson: رقم الدرس، title: العنوان، html: نص الشرح } ]  (شرح الأستاذ)
+// شرح الملازم من Firebase: [ { key: "1" | "rev" | "lit", label, title, html: شكل القاعدة, pages: [معرّفات الصور] } ]
+async function showExplain(u, content) {
+  content.innerHTML = `<div class="card center muted">⏳ جارٍ التحميل…</div>`;
+  let notes = [];
+  try { notes = (EB.loadNotes && await EB.loadNotes(u.number)) || []; } catch (e) {}
+  const own = u.explain || [];
+  const parts = notes.map(n => ({ ...n, own: n.key === "rev" || n.key === "lit" ? null : own.find(o => String(o.lesson) === n.key) }));
+  own.forEach(o => { if (!parts.some(p => p.key === String(o.lesson))) parts.push({ key: String(o.lesson), label: "الدرس " + o.lesson, title: o.title, own: o, pages: [], html: "" }); });
+  const rank = k => k === "rev" ? 1000 : k === "lit" ? 1001 : +k;
+  parts.sort((a, b) => rank(a.key) - rank(b.key));
+  if (!parts.length) {
     content.innerHTML = `<div class="card" style="text-align:center">
       <div class="empty-ic">${ic("teach", 34)}</div><p>شرح هذه الوحدة سيُضاف قريباً</p></div>`;
     return;
   }
   content.innerHTML = "";
-  list.forEach((part, k) => {
+  parts.forEach((part, k) => {
     const card = document.createElement("div");
     card.className = "card";
+    const pages = part.pages || [];
     card.innerHTML = `
       <button class="lesson-head" style="width:100%;border:none;background:none;padding:0;text-align:right;display:flex;justify-content:space-between;align-items:center;gap:8px">
-        <span><b>الدرس ${part.lesson}</b><div class="muted en">${part.title}</div></span>
-        <span class="arrow">${ic(k === 0 ? "up" : "down", 22)}</span>
+        <span><b>${part.label}</b><div class="muted en">${part.title || ""}</div></span>
+        <span class="arrow">${ic("down", 22)}</span>
       </button>
-      <div class="explain-body" style="margin-top:10px;line-height:1.9;${k === 0 ? "" : "display:none"}">${part.html}</div>`;
+      <div class="explain-body" style="margin-top:10px;line-height:1.9;display:none">
+        ${part.own ? part.own.html : ""}${part.html || ""}
+        ${pages.length ? `<div class="muted" style="margin-top:8px">${ic("pages")} صفحات الشرح (<bdi>${pages.length}</bdi>) · اضغط على الصفحة لتكبيرها</div><div class="notes-pages"></div>` : ""}
+      </div>`;
     const body = card.querySelector(".explain-body");
+    let loaded = false;
+    const open = () => {
+      body.style.display = "";
+      card.querySelector(".arrow").innerHTML = ic("up", 22);
+      if (loaded || !pages.length) return;
+      loaded = true;
+      const box = body.querySelector(".notes-pages");
+      pages.forEach(id => {
+        const img = document.createElement("img");
+        img.alt = ""; img.loading = "lazy";
+        box.appendChild(img);
+        EB.loadNotePage(id).then(src => { img.src = src; }).catch(() => { img.alt = "تعذّر تحميل الصفحة"; });
+        img.onclick = () => zoomNote(img.src);
+      });
+    };
     card.querySelector(".lesson-head").onclick = () => {
-      const open = body.style.display === "none";
-      body.style.display = open ? "" : "none";
-      card.querySelector(".arrow").innerHTML = ic(open ? "up" : "down", 22);
+      if (body.style.display === "none") open();
+      else { body.style.display = "none"; card.querySelector(".arrow").innerHTML = ic("down", 22); }
     };
     content.appendChild(card);
+    if (k === 0) open();
   });
+}
+function zoomNote(src) {
+  if (!src) return;
+  const z = document.createElement("div");
+  z.className = "notes-zoom";
+  z.innerHTML = `<button class="x" aria-label="إغلاق">✕</button><img src="${src}" alt="">`;
+  z.querySelector(".x").onclick = () => z.remove();
+  document.body.appendChild(z);
 }
 
 // الاختبار: الطالب يختار اختبار درس واحد أو اختبار الوحدة كاملة

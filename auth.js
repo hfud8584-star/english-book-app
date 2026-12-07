@@ -384,6 +384,12 @@ EB.showTeacher = async function showTeacher() {
       <p id="actmsg"></p>
     </div>
     <div class="card">
+      <h2>${ic("teach")} رفع شرح الملازم</h2>
+      <p class="muted">اختر ملفات <b>notes-1</b> و<b>notes-2</b> و<b>notes-3</b> معاً. يظهر للطلاب بتبويب «شرح» بكل وحدة، مع أشكال القواعد.</p>
+      <input type="file" id="notesfile" accept=".json" class="field" multiple>
+      <p id="notesmsg"></p>
+    </div>
+    <div class="card">
       <h2>${ic("pages")} رفع صفحات الكتاب الملوّن</h2>
       <p class="muted">اختر ملف <b>book-pages.json</b>. الصفحات محمية ولا يراها إلا الطلاب المقبولون.</p>
       <input type="file" id="bookfile" accept=".json" class="field">
@@ -403,6 +409,7 @@ EB.showTeacher = async function showTeacher() {
   app.querySelector("#file").onchange = e => uploadUnits(e.target.files[0]);
   app.querySelector("#bookfile").onchange = e => uploadBookPages(e.target.files[0]);
   app.querySelector("#actfile").onchange = e => uploadActivity(e.target.files[0]);
+  app.querySelector("#notesfile").onchange = e => uploadNotes([...e.target.files]);
   app.querySelector("#wrBtn").onclick = () => showWritings();
   app.querySelector("#tAnn").onclick = () => showAnnTeacher();
   app.querySelector("#tHw").onclick = () => showHwTeacher();
@@ -495,6 +502,16 @@ async function cachedDoc(ref) {
 EB.loadBookIndex = async () => {
   const d = await cachedDoc(doc(db, "bookPages", "index"));
   return d.exists() ? d.data().units || {} : {};
+};
+// شرح الملازم: فهرس لكل وحدة (bookPages/notes-uN) وصفحة لكل صورة (bookPages/mN-...)
+EB.loadNotes = async unit => {
+  const ref = doc(db, "bookPages", "notes-u" + unit);
+  try { const d = await getDocFromServer(ref); return d.exists() ? JSON.parse(d.data().data) : []; }
+  catch (e) { try { const c = await getDocFromCache(ref); if (c.exists()) return JSON.parse(c.data().data); } catch (e2) {} return null; }
+};
+EB.loadNotePage = async id => {
+  const d = await cachedDoc(doc(db, "bookPages", id));
+  return d.exists() ? d.data().img : "";
 };
 EB.loadBookPage = async (unit, n) => {
   const d = await cachedDoc(doc(db, "bookPages", `u${unit}-${String(n).padStart(2, "0")}`));
@@ -721,6 +738,29 @@ async function buildDict() {
   } catch (e) {
     msg.innerHTML = `<div class="error">تعذّر التجهيز: ${esc(e.message || e.code)}. تأكد من الإنترنت وحاول مرة ثانية.</div>`;
   }
+}
+
+// يرفع ملف notes.json (شرح الملازم: صور الصفحات + أشكال القواعد) إلى Firebase
+async function uploadNotes(files) {
+  const msg = app.querySelector("#notesmsg");
+  if (!files.length) return;
+  let pagesN = 0, unitsN = 0;
+  try {
+    for (const file of files) {
+      msg.textContent = `⏳ جارٍ قراءة ${file.name}…`;
+      const data = JSON.parse(await file.text());
+      if (data.type !== "aj-notes" || !Array.isArray(data.pages)) throw new Error(file.name + " ليس ملف شرح الملازم");
+      let k = 0;
+      for (const pg of data.pages) {
+        await setDoc(doc(db, "bookPages", pg.id), { img: pg.img });
+        msg.textContent = `⏳ ${file.name}: جارٍ رفع الصفحات… ${++k} / ${data.pages.length}`;
+      }
+      for (const [u, list] of Object.entries(data.units))
+        await setDoc(doc(db, "bookPages", "notes-u" + u), { data: JSON.stringify(list), updated: serverTimestamp() });
+      pagesN += data.pages.length; unitsN += Object.keys(data.units).length;
+    }
+    msg.innerHTML = `<div class="ok" style="padding:10px;border-radius:10px">${ic("check")} تم رفع شرح ${unitsN} وحدات (${pagesN} صفحة).</div>`;
+  } catch (e) { msg.innerHTML = `<div class="error">تعذّر الرفع: ${esc(e.message || e.code)}</div>`; }
 }
 
 // يرفع ملف book-pages.json (صور صفحات الكتاب) إلى Firebase
