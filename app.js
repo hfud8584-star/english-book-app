@@ -522,6 +522,9 @@ async function showExplain(u, content) {
       </button>
       <div class="explain-body" style="margin-top:10px;line-height:1.9;display:none">
         ${part.own ? part.own.html : ""}${part.html || ""}
+        ${EB.me && EB.me.teacher && (part.html || pages.length) ? `<div class="pdf-bar" style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0">
+          <button class="primary pdf-share">${ic("pages")} PDF ومشاركة</button>
+          <button class="secondary pdf-save">تنزيل PDF</button><span class="muted pdf-msg" style="align-self:center"></span></div>` : ""}
         ${pages.length ? `<div class="muted" style="margin-top:8px">${ic("pages")} صفحات الشرح (<bdi>${pages.length}</bdi>) · اضغط على الصفحة لتكبيرها</div><div class="notes-pages"></div>` : ""}
       </div>`;
     const body = card.querySelector(".explain-body");
@@ -540,6 +543,18 @@ async function showExplain(u, content) {
         img.onclick = () => zoomNote(img.src);
       });
     };
+    const shareBtn = card.querySelector(".pdf-share");
+    if (shareBtn) {
+      const run = async share => {
+        const m = card.querySelector(".pdf-msg");
+        card.querySelectorAll(".pdf-bar button").forEach(b => b.disabled = true);
+        try { await makeLessonPdf(u, part, share, t => m.textContent = t); m.textContent = ""; }
+        catch (e) { m.textContent = "تعذّر تجهيز الملف: " + (e.message || e); }
+        card.querySelectorAll(".pdf-bar button").forEach(b => b.disabled = false);
+      };
+      shareBtn.onclick = () => run(true);
+      card.querySelector(".pdf-save").onclick = () => run(false);
+    }
     card.querySelector(".lesson-head").onclick = () => {
       if (body.style.display === "none") open();
       else { body.style.display = "none"; card.querySelector(".arrow").innerHTML = ic("down", 22); }
@@ -548,6 +563,79 @@ async function showExplain(u, content) {
     if (k === 0) open();
   });
 }
+// ---------- PDF للأستاذ: شكل القاعدة + صفحات الملزمة، باسم الأستاذ ----------
+function loadScript(src) {
+  return new Promise((ok, bad) => {
+    if (document.querySelector(`script[src="${src}"]`)) return ok();
+    const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = () => bad(new Error("تأكد من الإنترنت"));
+    document.head.appendChild(s);
+  });
+}
+function loadImg(src) {
+  return new Promise((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => bad(new Error("صورة لم تتحمّل")); i.src = src; });
+}
+const PDF_BRAND = "AJ English · الأستاذ أحمد العلي";
+async function makeLessonPdf(u, part, share, say) {
+  say("⏳ تجهيز…");
+  await loadScript("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js");
+  await loadScript("https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js");
+  const { jsPDF } = window.jspdf;
+  const pdf = new jsPDF({ unit: "mm", format: "a4" });
+  const W = 210, H = 297, M = 10;
+  let first = true;
+  const addCanvas = c => {
+    if (!first) pdf.addPage(); first = false;
+    const r = Math.min((W - 2 * M) / c.width, (H - 2 * M) / c.height);
+    const w = c.width * r, h = c.height * r;
+    pdf.addImage(c.toDataURL("image/jpeg", 0.85), "JPEG", (W - w) / 2, M, w, h);
+  };
+  const title = `Unit ${u.number} · ${part.label}${part.title ? " · " + part.title : ""}`;
+  const own = part.own ? part.own.html : "";
+  if (part.html || own) {
+    // صفحة الشرح: نرسمها بعرض ثابت ثم نقسّمها على صفحات A4 إذا طالت
+    const box = document.createElement("div");
+    box.dir = "rtl";
+    box.style.cssText = "position:fixed;left:-10000px;top:0;width:760px;background:#fff;color:#2d2a26;padding:28px;font-family:inherit;line-height:1.9";
+    box.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #c9a24a;padding-bottom:10px;margin-bottom:14px">
+        <b style="font-size:20px;color:#8a6414">${esc(PDF_BRAND)}</b><span class="en" style="color:#7a7468;font-size:14px">${esc(title)}</span></div>${own}${part.html || ""}`;
+    document.body.appendChild(box);
+    try {
+      const c = await html2canvas(box, { scale: 2, backgroundColor: "#ffffff" });
+      const pageH = Math.floor(c.width * (H - 2 * M) / (W - 2 * M));
+      for (let y = 0; y < c.height; y += pageH) {
+        const piece = document.createElement("canvas");
+        piece.width = c.width; piece.height = Math.min(pageH, c.height - y);
+        piece.getContext("2d").drawImage(c, 0, -y);
+        addCanvas(piece);
+      }
+    } finally { box.remove(); }
+  }
+  const pages = part.pages || [];
+  for (let k = 0; k < pages.length; k++) {
+    say(`⏳ صفحة ${k + 1} / ${pages.length}`);
+    const img = await loadImg(await EB.loadNotePage(pages[k]));
+    const c = document.createElement("canvas");
+    c.width = img.width; c.height = img.height + 50;
+    const g = c.getContext("2d");
+    g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
+    g.drawImage(img, 0, 0);
+    g.fillStyle = "#8a6414"; g.font = "bold 22px sans-serif"; g.textAlign = "center"; g.direction = "rtl";
+    g.fillText(PDF_BRAND, c.width / 2, img.height + 34);
+    addCanvas(c);
+  }
+  const name = `AJ English - Unit ${u.number} - ${part.key === "rev" ? "Revision" : part.key === "lit" ? "Literature" : "Lesson " + part.key}.pdf`;
+  const blob = pdf.output("blob");
+  const file = new File([blob], name, { type: "application/pdf" });
+  if (share && navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file], title: name }); return; }
+    catch (e) { if (e.name === "AbortError") return; }
+  }
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
+
 function zoomNote(src) {
   if (!src) return;
   const z = document.createElement("div");
