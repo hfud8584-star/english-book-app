@@ -17,6 +17,7 @@ function setup() {
   initializeAppCheck(app, { provider: new ReCaptchaEnterpriseProvider(SITE_KEY), isTokenAutoRefreshEnabled: true });
   const ai = getAI(app, { backend: new GoogleAIBackend() });
   model = getGenerativeModel(ai, {
+    model: "gemini-3.5-flash-lite",
     systemInstruction:
       "أنت مساعد تعليمي في تطبيق AJ English لطلاب السادس الإعدادي في العراق (منهج English for Iraq). " +
       "اكتب بالعربية الفصحى البسيطة القريبة من اللهجة العراقية، واكتب الأمثلة والكلمات الإنكليزية بالإنكليزي. " +
