@@ -518,7 +518,7 @@ async function showExplain(u, content) {
   parts.forEach((part, k) => {
     const card = document.createElement("div");
     card.className = "card";
-    const pages = part.pages || [];
+    const pages = part.text ? [] : (part.pages || []);
     card.innerHTML = `
       <button class="lesson-head" style="width:100%;border:none;background:none;padding:0;text-align:right;display:flex;justify-content:space-between;align-items:center;gap:8px">
         <span><b>${part.label}</b><div class="muted en">${part.title || ""}</div></span>
@@ -526,7 +526,8 @@ async function showExplain(u, content) {
       </button>
       <div class="explain-body" style="margin-top:10px;line-height:1.9;display:none">
         ${part.own ? part.own.html : ""}${part.html || ""}
-        ${EB.me && EB.me.teacher && (part.html || pages.length) ? `<div class="pdf-bar" style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0">
+        ${part.text ? `<div class="ntext">${part.text}</div>` : ""}
+        ${EB.me && EB.me.teacher && (part.html || part.text || pages.length) ? `<div class="pdf-bar" style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0">
           <button class="primary pdf-share">${ic("pages")} PDF ومشاركة</button>
           <button class="secondary pdf-save">تنزيل PDF</button><span class="muted pdf-msg" style="align-self:center"></span></div>` : ""}
         ${pages.length ? `<div class="muted" style="margin-top:8px">${ic("pages")} صفحات الشرح (<bdi>${pages.length}</bdi>) · اضغط على الصفحة لتكبيرها</div><div class="notes-pages"></div>` : ""}
@@ -595,13 +596,14 @@ async function makeLessonPdf(u, part, share, say) {
   };
   const title = `Unit ${u.number} · ${part.label}${part.title ? " · " + part.title : ""}`;
   const own = part.own ? part.own.html : "";
-  if (part.html || own) {
+  if (part.html || own || part.text) {
     // صفحة الشرح: نرسمها بعرض ثابت ثم نقسّمها على صفحات A4 إذا طالت
     const box = document.createElement("div");
     box.dir = "rtl";
     box.style.cssText = "position:fixed;left:-10000px;top:0;width:760px;background:#fff;color:#2d2a26;padding:28px;font-family:inherit;line-height:1.9";
     box.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #c9a24a;padding-bottom:10px;margin-bottom:14px">
-        <b style="font-size:20px;color:#8a6414">${esc(PDF_BRAND)}</b><span class="en" style="color:#7a7468;font-size:14px">${esc(title)}</span></div>${own}${part.html || ""}`;
+        <b style="font-size:20px;color:#8a6414">${esc(PDF_BRAND)}</b><span class="en" style="color:#7a7468;font-size:14px">${esc(title)}</span></div>${own}${part.html || ""}${part.text ? `<div class="ntext">${part.text}</div>` : ""}`;
+    box.querySelectorAll("details").forEach(d => d.open = true);
     document.body.appendChild(box);
     try {
       const c = await html2canvas(box, { scale: 2, backgroundColor: "#ffffff" });
@@ -614,7 +616,7 @@ async function makeLessonPdf(u, part, share, say) {
       }
     } finally { box.remove(); }
   }
-  const pages = part.pages || [];
+  const pages = part.text ? [] : (part.pages || []);
   for (let k = 0; k < pages.length; k++) {
     say(`⏳ صفحة ${k + 1} / ${pages.length}`);
     const img = await loadImg(await EB.loadNotePage(pages[k]));
