@@ -91,5 +91,14 @@ service cloud.firestore {
       allow create: if approved() && request.resource.data.userId == request.auth.uid;
       allow update, delete: if isTeacher();
     }
+
+    // الذكاء الاصطناعي: عدّاد يومي لكل طالب (مستند لكل يوم)، حد أقصى 50
+    match /aiUsage/{id} {
+      allow read:   if isTeacher() || (signedIn() && id.matches(request.auth.uid + "_.*"));
+      allow create: if signedIn() && id.matches(request.auth.uid + "_.*") && request.resource.data.n == 1;
+      allow update: if signedIn() && id.matches(request.auth.uid + "_.*")
+                    && request.resource.data.n == resource.data.n + 1 && request.resource.data.n <= 50;
+      allow delete: if isTeacher();
+    }
   }
 }

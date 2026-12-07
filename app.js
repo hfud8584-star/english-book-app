@@ -482,6 +482,10 @@ function showUnit(u, tab) {
     b.onclick = () => showUnit(u, b.dataset.tab));
 
   const content = document.getElementById("content");
+  const fab = document.createElement("button");
+  fab.className = "ai-fab"; fab.innerHTML = "🤖 اسأل المساعد";
+  fab.onclick = () => openAssistant(u);
+  app.appendChild(fab);
   if (tab === "book")    showBook(u, content);
   if (tab === "activity") showActivity(u, content);
   if (tab === "wizari") showWizari(u, content);
@@ -634,6 +638,52 @@ async function makeLessonPdf(u, part, share, say) {
   a.href = URL.createObjectURL(blob); a.download = name;
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
+
+// =====================================================
+//  الذكاء الاصطناعي: مساعد الطالب، شرح الغلط، التحقق من الإجابة
+// =====================================================
+function aiText(t) { // نص الذكاء → HTML بسيط آمن
+  return esc(t).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/^\s*[-*]\s+/gm, "• ").replace(/\n/g, "<br>");
+}
+async function aiCall(run) {
+  if (!window.AJAI) return { err: "الذكاء الاصطناعي ما اشتغل. تأكد من الإنترنت وافتح التطبيق من جديد." };
+  try {
+    const u = EB.aiUse ? await EB.aiUse() : { ok: true };
+    if (!u.ok) return { err: "خلصت أسئلتك لليوم (50 سؤال). ترجع باجر إن شاء الله." };
+    return { text: await run(), left: u.left };
+  } catch (e) {
+    console.error("AI", e);
+    return { err: "تعذّر الاتصال بالمساعد هسه. حاول بعد شوية." };
+  }
+}
+function openAssistant(u) {
+  const hist = [];
+  const z = document.createElement("div");
+  z.className = "ai-panel";
+  z.innerHTML = `<div class="ai-box"><div class="ai-head"><b>🤖 المساعد الذكي · Unit ${u.number}</b><button class="x" aria-label="إغلاق">✕</button></div>
+    <div class="ai-log"><div class="ai-msg bot">هلا! اسألني عن أي قاعدة أو كلمة أو جملة بالوحدة ${u.number}${u.name ? ` (<span class="en">${esc(u.name)}</span>)` : ""}، وأشرحلك بالعربي.</div></div>
+    <form class="ai-form"><input class="field" maxlength="500" placeholder="اكتب سؤالك…"><button class="primary" type="submit">إرسال</button></form>
+    <div class="muted ai-left" style="font-size:12px;text-align:center"></div></div>`;
+  document.body.appendChild(z);
+  const log = z.querySelector(".ai-log"), inp = z.querySelector("input"), btn = z.querySelector("button[type=submit]");
+  z.querySelector(".x").onclick = () => z.remove();
+  z.onclick = e => { if (e.target === z) z.remove(); };
+  const add = (cls, html) => { const d = document.createElement("div"); d.className = "ai-msg " + cls; d.innerHTML = html; log.appendChild(d); log.scrollTop = log.scrollHeight; return d; };
+  z.querySelector("form").onsubmit = async e => {
+    e.preventDefault();
+    const q = inp.value.trim(); if (!q) return;
+    inp.value = ""; btn.disabled = true;
+    add("me", esc(q));
+    const wait = add("bot", "⏳ …");
+    const ctx = `(الطالب يدرس الوحدة ${u.number}${u.name ? " " + u.name : ""} من كتاب English for Iraq للسادس الإعدادي.)\n`;
+    const r = await aiCall(() => AJAI.chat(hist, (hist.length ? "" : ctx) + q));
+    wait.innerHTML = r.err ? `<span style="color:var(--bad)">${r.err}</span>` : aiText(r.text);
+    if (!r.err) { hist.push({ role: "user", text: (hist.length ? "" : ctx) + q }, { role: "model", text: r.text }); if (hist.length > 16) hist.splice(0, 2); }
+    if (r.left !== undefined && r.left !== Infinity) z.querySelector(".ai-left").textContent = `باقي لك اليوم ${r.left} سؤال`;
+    btn.disabled = false; inp.focus();
+  };
+  inp.focus();
 }
 
 function zoomNote(src) {
@@ -897,9 +947,27 @@ function renderEx(u, li, e) {
       row.className = "ex-it";
       row.innerHTML = `<div class="en"><span class="ex-n">${k + 1}</span>${esc(it.t)}</div>
         <textarea class="field en" dir="ltr" rows="${it.m && it.m.length < 90 ? 2 : 5}" placeholder="Write your answer…"></textarea>
-        ${it.m ? `<button class="ex-show">اعرض نموذج الإجابة</button><div class="ex-model en" hidden>${esc(it.m)}</div>` : `<div class="muted" style="font-size:12.5px">كتابة حرة، اعرضها على الأستاذ.</div>`}`;
-      const sh = row.querySelector(".ex-show");
+        ${it.m ? `<button class="ex-check">🤖 تحقّق من جوابي</button><div class="ex-ai" hidden></div>
+          <button class="ex-show" hidden>اعرض نموذج الإجابة</button><div class="ex-model en" hidden>${esc(it.m)}</div>` : `<div class="muted" style="font-size:12.5px">كتابة حرة، اعرضها على الأستاذ.</div>`}`;
+      const sh = row.querySelector(".ex-show"), ck = row.querySelector(".ex-check");
       if (sh) sh.onclick = () => { row.querySelector(".ex-model").hidden = false; sh.remove(); actDone(key, 1, 1); };
+      if (ck) ck.onclick = async () => {
+        const ans = row.querySelector("textarea").value.trim();
+        const out = row.querySelector(".ex-ai");
+        out.hidden = false;
+        if (ans.length < 2) { out.innerHTML = `<span style="color:var(--bad)">اكتب جوابك أول، بعدين اضغط تحقّق.</span>`; return; }
+        ck.disabled = true; ck.textContent = "⏳ جارٍ التحقق…";
+        const r = await aiCall(() => AJAI.ask(`سؤال من كتاب النشاط: ${it.t}\nنموذج الإجابة من دليل المدرس: ${it.m}\nجواب الطالب: ${ans}\n` +
+          `قيّم جواب الطالب. ابدأ السطر الأول بكلمة واحدة فقط: صحيح أو قريب أو خطأ. بعدها بجملتين: شنو الصحيح بجوابه وشنو الناقص أو الغلط (المعنى والقواعد والإملاء). لا تكتب نموذج الإجابة كاملاً. الأجوبة اللي تختلف بالصياغة وبنفس المعنى تعتبر صحيحة.`));
+        if (r.err) out.innerHTML = `<span style="color:var(--bad)">${r.err}</span>`;
+        else {
+          const v = (r.text.split("\n")[0] || "").trim();
+          const cls = /^صحيح/.test(v) ? "ok" : /^قريب/.test(v) ? "mid" : "no";
+          out.innerHTML = `<div class="ex-res ${cls}" style="padding:8px 10px;border-radius:10px;line-height:1.8">${aiText(r.text)}</div>`;
+        }
+        ck.disabled = false; ck.textContent = "🤖 تحقّق مرة ثانية";
+        sh.hidden = false;
+      };
       b.appendChild(row);
     });
   }
@@ -1216,14 +1284,24 @@ function startQuiz(u, content, lesson) {
   let i = 0, score = 0, gained = 0;
   const mistakes = [];
   // شريط النتيجة أسفل الشاشة بعد كل إجابة (أخضر للصحيح، أحمر للخطأ)
+  let item0 = null, picked0 = "";
   function sheet(ok, answer, onNext) {
     const el = document.createElement("div");
     el.className = "sheet " + (ok ? "good" : "bad");
     el.innerHTML = `<div class="sheet-in"><div class="sheet-t"><span class="sheet-ic">${ic(ok ? "check" : "x")}</span>
       <div><b>${ok ? ["أحسنت!", "ممتاز!", "صح!", "رائع!"][Math.random() * 4 | 0] : "الإجابة الصحيحة:"}</b>
       <div class="en" dir="ltr" style="text-align:right">${ok ? `+${XP.correct} XP` : ""}</div></div></div>
-      <button class="primary">متابعة</button></div>`;
+      ${ok ? "" : `<button class="secondary ai-why" style="margin:0">🤖 ليش غلط؟</button>`}
+      <button class="primary">متابعة</button></div><div class="ai-why-box" hidden></div>`;
     if (!ok) el.querySelector(".en").textContent = answer;
+    const why = el.querySelector(".ai-why");
+    if (why) why.onclick = async () => {
+      why.disabled = true; why.textContent = "⏳ …";
+      const box = el.querySelector(".ai-why-box"); box.hidden = false;
+      const r = await aiCall(() => AJAI.ask(`سؤال اختيار من متعدد:\n${item0.q}\nالخيارات: ${item0.options.join(" | ")}\nالطالب اختار: ${picked0}\nالجواب الصحيح: ${answer}\nاشرح للطالب بثلاث جمل قصيرة ليش جوابه غلط وليش الصحيح صح، مع القاعدة إذا كانت قواعد.`));
+      box.innerHTML = r.err ? `<span style="color:var(--bad)">${r.err}</span>` : aiText(r.text);
+      why.remove();
+    };
     document.body.appendChild(el);
     requestAnimationFrame(() => el.classList.add("show"));
     el.querySelector("button").onclick = () => { el.remove(); onNext(); };
@@ -1248,6 +1326,7 @@ function startQuiz(u, content, lesson) {
         const ok = k === item.answer;
         if (ok) { score++; gained += XP.correct; addXP(XP.correct); sfx("good"); }
         else { b.classList.add("wrong"); mistakes.push(item); sfx("bad"); }
+        item0 = item; picked0 = opt;
         sheet(ok, item.options[item.answer], () => { i++; next(); });
       };
       card.appendChild(b);

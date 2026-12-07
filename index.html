@@ -523,7 +523,57 @@
 .notes-zoom{position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:9999;overflow:auto;-webkit-overflow-scrolling:touch}
 .notes-zoom img{width:180%;max-width:none;display:block}
 .notes-zoom .x{position:fixed;top:10px;left:10px;z-index:2;background:#fff;border:none;border-radius:50%;width:40px;height:40px;font-size:20px}
+
+
+    /* ===== الذكاء الاصطناعي ===== */
+    .ai-fab { position: fixed; left: 14px; bottom: calc(84px + env(safe-area-inset-bottom)); z-index: 6; background: var(--grad); color: var(--gold-2);
+      border: 1px solid var(--accent); border-radius: 99px; padding: 10px 16px; font: 600 14px inherit; box-shadow: 0 6px 18px rgba(0,0,0,.25); cursor: pointer; }
+    .ai-panel { position: fixed; inset: 0; z-index: 9998; background: rgba(0,0,0,.45); display: flex; align-items: flex-end; justify-content: center; }
+    .ai-box { background: var(--card); color: var(--text); width: 100%; max-width: 560px; height: 78vh; border-radius: 20px 20px 0 0; display: flex; flex-direction: column; padding: 12px; gap: 8px; padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
+    .ai-head { display: flex; justify-content: space-between; align-items: center; }
+    .ai-head .x { border: none; background: var(--light); color: var(--text); width: 34px; height: 34px; border-radius: 50%; font-size: 16px; }
+    .ai-log { flex: 1; overflow: auto; display: flex; flex-direction: column; gap: 8px; padding: 4px; }
+    .ai-msg { padding: 9px 12px; border-radius: 14px; line-height: 1.8; max-width: 88%; font-size: 14.5px; }
+    .ai-msg.bot { background: var(--light); align-self: flex-start; }
+    .ai-msg.me { background: var(--main); color: var(--gold-2); align-self: flex-end; }
+    .ai-form { display: flex; gap: 8px; } .ai-form .field { flex: 1; margin: 0; } .ai-form .primary { width: auto; margin: 0; padding: 0 16px; }
+    .ai-why-box { background: var(--card); color: var(--text); border-radius: 12px; padding: 10px 12px; margin: 8px 12px 0; line-height: 1.8; font-size: 14px; }
+    .ex-check { border: 1px solid var(--accent); background: transparent; color: #9a7b35; border-radius: 10px; padding: 6px 12px; font: 600 13.5px inherit; margin-top: 6px; cursor: pointer; }
+    .ex-ai { margin-top: 8px; font-size: 14px; }
+    /* ===== الوضع الليلي (يتفعّل من زر القمر بالأعلى) ===== */
+    html.dark { color-scheme: dark;
+      --text: #ece6d9; --muted: #a59d8c; --line: #3a352d; --bg: #121110; --card: #1e1c19; --light: #2b261d;
+      --shadow: 0 1px 2px rgba(0,0,0,.3), 0 6px 20px rgba(0,0,0,.35); }
+    html.dark label { color: #cfc6b4; }
+    html.dark .tabs { background: #26231f; }
+    html.dark .tabs button.active { background: #34302a; color: var(--gold-2); }
+    html.dark .tabs button { color: var(--muted); }
+    html.dark nav { background: #1a1816 !important; border-color: #2e2a24 !important; }
+    html.dark .field, html.dark select, html.dark textarea { background: #24211d; color: var(--text); border-color: #3a352d; }
+    html.dark .field:focus { background: #2a2722; }
+    html.dark .option { background: #24211d; color: var(--text); border-color: #3a352d; }
+    html.dark .option:hover, html.dark .option.picked { background: #2d281f; }
+    html.dark .option.correct, html.dark .ok, html.dark .gapin.ok, html.dark select.ok, html.dark .ex-opt.ok, html.dark .ex-res.ok, html.dark .fix { background: #1e3323; color: #8fd19e; }
+    html.dark .option.wrong, html.dark .stop, html.dark .error, html.dark .gapin.no, html.dark select.no, html.dark .ex-opt.no, html.dark .ex-res.no { background: #3a2220; color: #f0a39d; }
+    html.dark .grey, html.dark .pill, html.dark .locked .num, html.dark .node.locked .face { background: #2c2924; color: var(--muted); }
+    html.dark .badge, html.dark .pill.gold, html.dark .ex-res.mid { background: #3a3120; color: #e6c97a; }
+    html.dark .mini-stats > div, html.dark .reward > div, html.dark .reader-tr, html.dark .ex-box, html.dark .ex-class,
+    html.dark .ex-script, html.dark .ex-sort, html.dark .timer, html.dark .qnav button.ans, html.dark .ann { background: #26231e; border-color: #3a352d; color: var(--text); }
+    html.dark .gapin, html.dark .ex-sort select, html.dark .ex-opt, html.dark .qnav button { background: #24211d; color: var(--text); border-color: #4a4338; }
+    html.dark .stat, html.dark .card { border-color: #2e2a24 !important; }
+    html.dark .sheet.good { background: #1e3323; color: #8fd19e; } html.dark .sheet.bad { background: #3a2220; color: #f0a39d; }
+    html.dark .sheet-ic { background: #2a2722; }
+    html.dark .prow + .prow, html.dark .ex-it { border-color: #2e2a24; }
+    html.dark .stat b, html.dark .mini-stats b { color: var(--text); }
+    html.dark .rule { background: #23201c; border-color: #3d3627; }
+    html.dark .rule .rtitle { color: #e6c97a; }
+    html.dark .rule .ex { background: #1a1815; border-color: #4a4130; }
+    html.dark .rule .turn .from { background: #2e2a24; } html.dark .rule .turn .to { background: #3a3120; color: #f1dfae; }
+    html.dark .rule .htitle { color: #cfc6b4; }
+    html.dark header { background: rgba(22,21,19,.9); }
+    #themeBtn { background: rgba(255,255,255,.12); border: none; color: inherit; width: 38px; height: 38px; border-radius: 12px; font-size: 18px; cursor: pointer; flex-shrink: 0; }
   </style>
+  <script>try { if (localStorage.getItem("theme") === "dark") document.documentElement.classList.add("dark"); } catch (e) {}</script>
 </head>
 <body>
 
@@ -536,7 +586,20 @@
       <div class="credit">تصميم الأستاذ أحمد العلي</div>
     </div>
     <div id="chips" style="display:none"></div>
+    <button id="themeBtn" aria-label="الوضع الليلي / العادي" title="الوضع الليلي / العادي">🌙</button>
   </header>
+  <script>
+    (function () {
+      var b = document.getElementById("themeBtn"), h = document.documentElement;
+      function show() { b.textContent = h.classList.contains("dark") ? "☀️" : "🌙"; }
+      b.onclick = function () {
+        h.classList.toggle("dark");
+        try { localStorage.setItem("theme", h.classList.contains("dark") ? "dark" : "normal"); } catch (e) {}
+        show();
+      };
+      show();
+    })();
+  </script>
 
   <main id="app"><div class="card center" id="boot">⏳ جارٍ التحميل…</div></main>
 
@@ -571,7 +634,8 @@
     }, 20000);
   </script>
   <script src="app.js"></script>                 <!-- طريقة عمل التطبيق -->
-  <script type="module" src="auth.js"></script>  <!-- تسجيل الدخول وموافقة الأستاذ -->
+  <script type="module" src="auth.js"></script>
+  <script type="module" src="ai.js"></script>    <!-- الذكاء الاصطناعي (Gemini) -->  <!-- تسجيل الدخول وموافقة الأستاذ -->
 
   <!-- بطاقة «سُلّم الإنجليزية» في الصفحة الرئيسية (تظهر تحت زر التثبيت) -->
   <script>

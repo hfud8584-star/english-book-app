@@ -215,7 +215,18 @@ th { font-size: 13px; color: var(--muted); font-weight: 500; }
   .face .big { font-size: 32px; } .uhead .en-t { font-size: 26px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* ===== الوضع الليلي (نفس اختيار التطبيق) ===== */
+html.dark { color-scheme: dark; }
+html.dark body { background: #121110; color: #ece6d9; }
+html.dark :root, html.dark { --bg:#121110; --surface:#1e1c19; --ink:#ece6d9; --muted:#a59d8c; --line:#3a352d;
+  --accent:#c9a54e; --accent-ink:#1d1c1a; --soft:#2b261d; --mark:#5a4a22; --mark-ink:#f6e7bd;
+  --good-soft:#1e3323; --bad-soft:#3a2220; }
+html.dark .dl.b .who { background:#c9a54e; color:#1d1c1a; }
+html.dark input, html.dark textarea, html.dark select { background:#24211d; color:#ece6d9; border-color:#3a352d; }
+.themeBtn { border:none; background:var(--soft); color:var(--ink); width:36px; height:36px; border-radius:10px; font-size:17px; cursor:pointer; }
 </style>
+<script>try { if (localStorage.getItem("theme") === "dark") document.documentElement.classList.add("dark"); } catch (e) {}</script>
 
 <div dir="rtl" lang="ar">
   <div class="wrap">
@@ -224,7 +235,7 @@ th { font-size: 13px; color: var(--muted); font-weight: 500; }
         <div class="logo" aria-hidden="true">Aa</div>
         <div><h1>سُلّم الإنجليزية</h1><small>تعلّم الإنجليزية خطوة خطوة · تصميم الأستاذ أحمد العلي</small></div>
       </div>
-      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><div class="stats" id="stats"></div><a href="index.html" class="chip" style="text-decoration:none">↩ الرئيسية</a></div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><div class="stats" id="stats"></div><button class="themeBtn" id="themeBtn" aria-label="الوضع الليلي / العادي">🌙</button><a href="index.html" class="chip" style="text-decoration:none">↩ الرئيسية</a></div>
     </header>
     <nav class="tabs" id="tabs">
       <button data-tab="home">الوحدات</button>
@@ -925,4 +936,5 @@ onAuthStateChanged(auth, async user => {
   gate.remove();
 });
 </script>
+<script>(function(){var b=document.getElementById("themeBtn"),h=document.documentElement;function show(){b.textContent=h.classList.contains("dark")?"☀️":"🌙"}b.onclick=function(){h.classList.toggle("dark");try{localStorage.setItem("theme",h.classList.contains("dark")?"dark":"normal")}catch(e){}show()};show()})();</script>
 </body></html>

@@ -503,6 +503,19 @@ EB.loadBookIndex = async () => {
   const d = await cachedDoc(doc(db, "bookPages", "index"));
   return d.exists() ? d.data().units || {} : {};
 };
+// الذكاء الاصطناعي: حد يومي لكل طالب (50 طلب باليوم). الأستاذ بلا حد.
+const AI_DAILY = 50;
+EB.aiUse = async () => {
+  if (!EB.me || EB.me.teacher) return { ok: true, left: Infinity };
+  const day = new Date().toLocaleDateString("en-CA");
+  const ref = doc(db, "aiUsage", EB.me.uid + "_" + day);
+  const d = await getDoc(ref);
+  const n = d.exists() ? d.data().n || 0 : 0;
+  if (n >= AI_DAILY) return { ok: false, left: 0 };
+  await setDoc(ref, { n: n + 1, uid: EB.me.uid, day });
+  return { ok: true, left: AI_DAILY - n - 1 };
+};
+
 // شرح الملازم: فهرس لكل وحدة (bookPages/notes-uN) وصفحة لكل صورة (bookPages/mN-...)
 EB.loadNotes = async unit => {
   const ref = doc(db, "bookPages", "notes-u" + unit);
@@ -674,6 +687,8 @@ async function showWritings() {
     div.innerHTML = `<div class="title-row"><b>${esc(w.name || "طالب")}</b><span class="muted">شعبة ${esc(w.section || "")} · ${when}</span></div>
       <div class="muted en" style="margin:4px 0">${esc(w.unitName || "")} — ${esc(w.prompt || "")}</div>
       <div class="en" style="background:var(--light);border-radius:12px;padding:10px;white-space:pre-wrap">${esc(w.text)}</div>
+      <button class="secondary" data-a="ai" style="margin:8px 0">🤖 تصحيح أولي بالذكاء الاصطناعي</button>
+      <div class="muted ai-note" style="font-size:12.5px"></div>
       <label>التصحيح</label>
       <textarea class="field en" dir="ltr" rows="4">${esc(w.correction || w.text)}</textarea>
       <label>ملاحظة للطالب</label>
@@ -687,6 +702,21 @@ async function showWritings() {
       stars = +b.dataset.s;
       div.querySelectorAll("[data-s]").forEach(x => x.style.cssText = `flex:1;padding:8px 0;${+x.dataset.s <= stars ? "background:var(--accent);color:#1d1c1a" : ""}`);
     });
+    div.querySelector("[data-a=ai]").onclick = async e => {
+      const btn = e.currentTarget, note = div.querySelector(".ai-note");
+      if (!window.AJAI) { note.textContent = "الذكاء الاصطناعي ما اشتغل. حدّث الصفحة."; return; }
+      btn.disabled = true; btn.textContent = "⏳ جارٍ التصحيح…";
+      try {
+        const t = await window.AJAI.ask(`صحّح كتابة طالب سادس إعدادي.\nالموضوع: ${w.prompt || ""}\nكتابة الطالب:\n${w.text}\n\n` +
+          `أرجع JSON فقط بدون أي نص آخر، بهذا الشكل: {"correction": "النص بعد تصحيح الأخطاء فقط مع الحفاظ على أسلوب الطالب", "comment": "ملاحظة قصيرة للطالب بالعربي عن أهم أخطائه (أقل من 250 حرف)", "stars": رقم من 1 إلى 5}`);
+        const j = JSON.parse(t.replace(/^```(json)?|```$/gm, "").trim());
+        if (j.correction) div.querySelector("textarea").value = String(j.correction).slice(0, 2000);
+        if (j.comment) div.querySelector("input").value = String(j.comment).slice(0, 300);
+        if (j.stars >= 1 && j.stars <= 5) div.querySelector(`[data-s="${Math.round(j.stars)}"]`).click();
+        note.textContent = "هذا اقتراح من الذكاء الاصطناعي. راجعه وعدّل عليه قبل ما تضغط حفظ التصحيح.";
+      } catch (err) { console.error(err); note.textContent = "تعذّر التصحيح التلقائي هسه. حاول مرة ثانية."; }
+      btn.disabled = false; btn.textContent = "🤖 تصحيح أولي بالذكاء الاصطناعي";
+    };
     div.querySelector("[data-a=save]").onclick = async e => {
       e.currentTarget.disabled = true;
       try {
