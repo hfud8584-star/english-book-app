@@ -85,7 +85,7 @@ onAuthStateChanged(auth, async user => {
   EB.onProgressSave = null;
   if (!user) return showLogin();
 
-  screen(`<div class="card center">⏳ جارٍ التحقق…</div>`);
+  screen(stateCard("loading", "جارٍ التحقق…"));
 
   // هل هذا الأستاذ؟
   try {
@@ -243,7 +243,7 @@ async function enterBook(user, data) {
   // الاسم الأول للترحيب في الصفحة الرئيسية
   EB.firstName = String((data && data.name) || user.displayName || "").trim().split(/\s+/)[0] || "";
   EB.me = { uid: user.uid, name: (data && data.name) || user.displayName || "", section: (data && data.section) || "", teacher: !data };
-  screen(`<div class="card center">⏳ جارٍ تحميل الكتاب…</div>`);
+  screen(stateCard("loading", "جارٍ تحميل الكتاب…"));
   EB.setUnits(await loadUnits());
 
   if (data) { // طالب (وليس الأستاذ): نحفظ تقدّمه في حسابه ليراه الأستاذ
@@ -321,7 +321,7 @@ const STATUS = { pending: "بانتظار الموافقة", approved: "المق
 
 EB.showTeacher = async function showTeacher() {
   EB.setPage("الطلاب", "teacher");
-  app.innerHTML = `<div class="card center">⏳ جارٍ التحميل…</div>`;
+  app.innerHTML = stateCard("loading", "جارٍ التحميل…");
   let students;
   try {
     students = (await getDocs(collection(db, "users"))).docs.map(d => ({ id: d.id, ...d.data() }));
@@ -343,7 +343,7 @@ EB.showTeacher = async function showTeacher() {
       <option value="">كل الشعب</option>
       ${SECTIONS.map(s => `<option value="${s}" ${s === sectionFilter ? "selected" : ""}>شعبة ${s}</option>`).join("")}
     </select>
-    <div id="list">${list.length ? "" : `<div class="card muted center">لا يوجد طلاب هنا.</div>`}</div>
+    <div id="list">${list.length ? "" : stateCard("empty", "لا يوجد طلاب هنا.", "list")}</div>
     <div class="card">
       <h2>${ic("plus")} إضافة طالب</h2>
       <p class="muted">تسوّي للطالب اسم مستخدم ورقم سري وتعطيه إياهم. الحساب يُقبل مباشرة.</p>
@@ -371,36 +371,39 @@ EB.showTeacher = async function showTeacher() {
       <span class="num">${ic("teach", 24)}</span>
       <span class="info"><span class="title-row"><b>كتابات الطلاب</b><span class="pill gold" id="wrCount">…</span></span>
         <div class="muted">تمارين الكتابة من «سُلّم الإنجليزية» تنتظر تصحيحك</div></span></button>
-    <div class="card">
+    <details class="card upl">
+      <summary>${ic("upload")} أدوات رفع المحتوى <span class="muted">(الكتاب، النشاط، الملازم، الصفحات، القاموس)</span></summary>
+    <div class="upl-sec">
       <h2>${ic("upload")} رفع محتوى الكتاب</h2>
       <p class="muted">اختر ملف <b>units.js</b> من حاسوبك. سيصل المحتوى الجديد لكل الطلاب المقبولين.</p>
       <input type="file" id="file" accept=".js,.txt" class="field">
       <p id="upmsg"></p>
     </div>
-    <div class="card">
+    <div class="upl-sec">
       <h2>${ic("pencil")} رفع تمارين النشاط</h2>
       <p class="muted">اختر ملف <b>activity.json</b>. يظهر للطلاب بتبويب «النشاط» بكل وحدة.</p>
       <input type="file" id="actfile" accept=".json" class="field">
       <p id="actmsg"></p>
     </div>
-    <div class="card">
+    <div class="upl-sec">
       <h2>${ic("teach")} رفع شرح الملازم</h2>
       <p class="muted">اختر ملفات <b>notes-1</b> و<b>notes-2</b> و<b>notes-3</b> معاً. يظهر للطلاب بتبويب «شرح» بكل وحدة، مع أشكال القواعد.</p>
       <input type="file" id="notesfile" accept=".json" class="field" multiple>
       <p id="notesmsg"></p>
     </div>
-    <div class="card">
+    <div class="upl-sec">
       <h2>${ic("pages")} رفع صفحات الكتاب الملوّن</h2>
       <p class="muted">اختر ملف <b>book-pages.json</b>. الصفحات محمية ولا يراها إلا الطلاب المقبولون.</p>
       <input type="file" id="bookfile" accept=".json" class="field">
       <p id="bookmsg"></p>
     </div>
-    <div class="card">
+    <div class="upl-sec">
       <h2>${ic("words")} قاموس الترجمة الفورية</h2>
       <p class="muted">يترجم كل كلمات الكتاب مرة واحدة ويحفظها، حتى يطلع معنى الكلمة للطالب فوراً بدون انتظار. يأخذ دقيقة تقريباً.</p>
       <button class="primary" id="dictbtn">تجهيز القاموس</button>
       <p id="dictmsg"></p>
     </div>
+    </details>
     <button class="secondary" id="out">${ic("logout")} تسجيل الخروج</button>`;
 
   app.querySelectorAll("[data-f]").forEach(b => b.onclick = () => { filter = b.dataset.f; showTeacher(); });
@@ -570,7 +573,7 @@ async function showAnnTeacher() {
 // ---------- الواجبات (الأستاذ) ----------
 async function showHwTeacher() {
   EB.setPage("الواجبات", "teacher", () => EB.showTeacher());
-  app.innerHTML = `<div class="card center">⏳ جارٍ التحميل…</div>`;
+  app.innerHTML = stateCard("loading", "جارٍ التحميل…");
   const units = EB.getUnits();
   const [list, res] = await Promise.all([EB.loadHomework(),
     getDocs(query(collection(db, "results"), where("kind", "==", "hw"))).then(q => q.docs.map(d => d.data())).catch(() => [])]);
@@ -626,7 +629,7 @@ function percentOf(p, units) {
 }
 async function showStats(students) {
   EB.setPage("الإحصائيات", "teacher", () => EB.showTeacher());
-  app.innerHTML = `<div class="card center">⏳ جارٍ التحميل…</div>`;
+  app.innerHTML = stateCard("loading", "جارٍ التحميل…");
   const units = EB.getUnits();
   const exams = await getDocs(query(collection(db, "results"), where("kind", "==", "exam"))).then(q => q.docs.map(d => d.data())).catch(() => []);
   const week = Date.now() / 1000 - 7 * 86400;
@@ -664,7 +667,7 @@ async function showStats(students) {
 let wrFilter = "pending";
 async function showWritings() {
   EB.setPage("كتابات الطلاب", "teacher", () => EB.showTeacher());
-  app.innerHTML = `<div class="card center">⏳ جارٍ التحميل…</div>`;
+  app.innerHTML = stateCard("loading", "جارٍ التحميل…");
   let all;
   try {
     all = (await getDocs(query(collection(db, "writings"), where("status", "==", wrFilter))))
