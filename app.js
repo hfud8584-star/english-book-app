@@ -527,10 +527,10 @@ async function showExplain(u, content) {
   let notes = [];
   try { notes = (EB.loadNotes && await EB.loadNotes(u.number)) || []; } catch (e) {}
   const own = u.explain || [];
-  const parts = notes.map(n => ({ ...n, own: n.key === "rev" || n.key === "lit" ? null : own.find(o => String(o.lesson) === n.key) }));
-  own.forEach(o => { if (!parts.some(p => p.key === String(o.lesson))) parts.push({ key: String(o.lesson), label: "الدرس " + o.lesson, title: o.title, own: o, pages: [], html: "" }); });
-  const rank = k => k === "rev" ? 1000 : k === "lit" ? 1001 : +k;
-  parts.sort((a, b) => rank(a.key) - rank(b.key));
+  const parts = notes.map(n => ({ ...n, own: n.src || n.key === "rev" || n.key === "lit" ? null : own.find(o => String(o.lesson) === n.key) }));
+  own.forEach(o => { if (!parts.some(p => !p.src && p.key === String(o.lesson))) parts.push({ key: String(o.lesson), label: "الدرس " + o.lesson, title: o.title, own: o, pages: [], html: "" }); });
+  const rank = p => (p.key === "rev" ? 1000 : p.key === "lit" ? 1001 : +p.key) + (p.src ? 0.5 : 0);
+  parts.sort((a, b) => rank(a) - rank(b));
   if (!parts.length) {
     content.innerHTML = stateCard("empty", "شرح هذه الوحدة سيُضاف قريباً", "teach");
     return;
@@ -662,6 +662,47 @@ async function makeLessonPdf(u, part, share, say) {
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 60000);
 }
+
+// حفظ ملف: مشاركة من التلفون إذا ممكن، وإلا تنزيل
+EB.saveFile = async (blob, name) => {
+  const file = new File([blob], name, { type: blob.type });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file], title: name }); return; }
+    catch (e) { if (e.name === "AbortError") return; }
+  }
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+};
+// يحوّل HTML (مثل كشف الدرجات) إلى PDF أفقي باسم الأستاذ
+EB.htmlPdf = async (html, name, say) => {
+  say("⏳ تجهيز…");
+  await loadScript("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js");
+  await loadScript("https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js");
+  const { jsPDF } = window.jspdf;
+  const pdf = new jsPDF({ unit: "mm", format: "a4", orientation: "landscape" });
+  const W = 297, H = 210, M = 8;
+  const box = document.createElement("div");
+  box.dir = "rtl";
+  box.style.cssText = "position:fixed;left:-10000px;top:0;width:1100px;background:#fff;color:#2d2a26;padding:24px;font-family:inherit";
+  box.innerHTML = `<div style="display:flex;justify-content:space-between;border-bottom:3px solid #c9a24a;padding-bottom:8px;margin-bottom:12px">
+    <b style="font-size:20px;color:#8a6414">${esc(PDF_BRAND)}</b><span>${new Date().toLocaleDateString("ar-IQ")}</span></div><div class="gprint">${html}</div>`;
+  document.body.appendChild(box);
+  try {
+    const c = await html2canvas(box, { scale: 2, backgroundColor: "#ffffff" });
+    const pageH = Math.floor(c.width * (H - 2 * M) / (W - 2 * M));
+    for (let y = 0, first = true; y < c.height; y += pageH, first = false) {
+      const piece = document.createElement("canvas");
+      piece.width = c.width; piece.height = Math.min(pageH, c.height - y);
+      piece.getContext("2d").drawImage(c, 0, -y);
+      if (!first) pdf.addPage();
+      const r = (W - 2 * M) / piece.width;
+      pdf.addImage(piece.toDataURL("image/jpeg", 0.9), "JPEG", M, M, W - 2 * M, piece.height * r);
+    }
+  } finally { box.remove(); }
+  await EB.saveFile(pdf.output("blob"), name);
+};
 
 // =====================================================
 //  الذكاء الاصطناعي: مساعد الطالب، شرح الغلط، التحقق من الإجابة
