@@ -445,6 +445,13 @@
     .ttiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 12px; }
     .ttiles button { background: var(--card); border: 1px solid rgba(232,226,214,.9); border-radius: 16px; padding: 14px 6px; display: flex; flex-direction: column; align-items: center; gap: 6px; font: inherit; color: var(--text); box-shadow: var(--shadow); }
     .ttiles .ic { color: var(--accent); }
+    .gtab { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+    .gtab th, .gtab td { border: 1px solid #e3d6b8; padding: 5px 4px; text-align: center; }
+    .gtab th { background: rgba(201,162,74,.15); font-weight: 600; }
+    .gtab td.gname { text-align: right; white-space: nowrap; }
+    .gtab td input { min-width: 46px; }
+    .gtab td.glow { color: #c0392b; font-weight: 700; }
+    .gprint .gtab { font-size: 15px; color: #2d2a26; }
     .unit-banner + .tabs { grid-template-columns: repeat(5, 1fr) !important; row-gap: 4px !important; }
     .ex .ex-h { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 8px; }
     .ex .ex-h b { font-size: 15px; line-height: 1.45; text-align: left; flex: 1; }

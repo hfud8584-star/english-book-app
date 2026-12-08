@@ -16,7 +16,7 @@ import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup,
          from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { initializeFirestore, getFirestore, persistentLocalCache, doc, getDoc, setDoc, updateDoc,
          deleteDoc, onSnapshot, collection, getDocs, serverTimestamp, deleteField,
-         getDocFromCache, getDocFromServer, query, where, addDoc }
+         getDocFromCache, getDocFromServer, query, where, addDoc, writeBatch }
          from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const app = document.getElementById("app");
@@ -366,6 +366,8 @@ EB.showTeacher = async function showTeacher() {
       <button id="tAnn">${ic("bell", 24)}<b>الإعلانات</b></button>
       <button id="tHw">${ic("list", 24)}<b>الواجبات</b></button>
       <button id="tStats">${ic("chart", 24)}<b>الإحصائيات</b></button>
+      <button id="tAtt">${ic("clock", 24)}<b>الحضور والغياب</b></button>
+      <button id="tGrades">${ic("exam", 24)}<b>كشف الدرجات</b></button>
     </div>
     <button class="card unit" id="wrBtn" style="font:inherit;color:inherit">
       <span class="num">${ic("teach", 24)}</span>
@@ -387,7 +389,7 @@ EB.showTeacher = async function showTeacher() {
     </div>
     <div class="upl-sec">
       <h2>${ic("teach")} رفع شرح الملازم</h2>
-      <p class="muted">اختر ملفات <b>notes-1</b> و<b>notes-2</b> و<b>notes-3</b> معاً. يظهر للطلاب بتبويب «شرح» بكل وحدة، مع أشكال القواعد.</p>
+      <p class="muted">اختر ملفات <b>notes-1</b> و<b>notes-2</b> و<b>notes-3</b> معاً، أو ملف <b>notes-aj-part1</b> (ملزمة AJ، تنضاف بدون ما تمسح الموجود). يظهر للطلاب بتبويب «شرح» بكل وحدة، مع أشكال القواعد.</p>
       <input type="file" id="notesfile" accept=".json" class="field" multiple>
       <p id="notesmsg"></p>
     </div>
@@ -417,6 +419,8 @@ EB.showTeacher = async function showTeacher() {
   app.querySelector("#tAnn").onclick = () => showAnnTeacher();
   app.querySelector("#tHw").onclick = () => showHwTeacher();
   app.querySelector("#tStats").onclick = () => showStats(students);
+  app.querySelector("#tAtt").onclick = () => showAttendance();
+  app.querySelector("#tGrades").onclick = () => showGrades();
   getDocs(query(collection(db, "writings"), where("status", "==", "pending")))
     .then(q => { const c = app.querySelector("#wrCount"); if (c) c.textContent = q.size ? `${q.size} جديدة` : "لا جديد"; })
     .catch(() => { const c = app.querySelector("#wrCount"); if (c) c.textContent = "—"; });
@@ -663,6 +667,177 @@ async function showStats(students) {
       <div class="pmeta"><span>الامتحان الشامل: <b>${s.exam === null ? "—" : EB.pct(s.exam)}</b></span><span>آخر دخول: <b>${ago(s.seen)}</b></span></div></div></div>`).join("")}</div>`;
 }
 
+// =====================================================
+//  الحضور والغياب + كشف الدرجات (الأستاذ فقط)
+//  attendance/{شعبة}_{تاريخ}: { section, date, marks: { uid: "a" غائب | "e" مجاز } }
+//  grades/{uid}: { name, section, marks: { s1m1: {l,r,s,w}, ... } }
+// =====================================================
+const EXAMS = [
+  ["s1m1", "الشهر الأول", "الفصل الأول"], ["s1m2", "الشهر الثاني", "الفصل الأول"],
+  ["mid", "نصف السنة", ""],
+  ["s2m1", "الشهر الأول", "الفصل الثاني"], ["s2m2", "الشهر الثاني", "الفصل الثاني"]];
+const PARTS = [["l", "Listening", 10], ["r", "Reading", 5], ["s", "Speaking", 5], ["w", "تحريري", 80]];
+const examName = k => { const e = EXAMS.find(x => x[0] === k); return e[1] + (e[2] ? " – " + e[2] : ""); };
+const todayISO = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
+let gSec = "", gExam = "s1m1", gView = "enter", attDate = "";
+
+async function sectionStudents(sec) {
+  const all = (await getDocs(collection(db, "users"))).docs.map(d => ({ id: d.id, ...d.data() }));
+  return all.filter(s => s.status === "approved" && s.section === sec)
+            .sort((a, b) => a.name.localeCompare(b.name, "ar"));
+}
+const secPicker = (sel, id) => `<select class="field" id="${id}"><option value="">— اختر الشعبة —</option>
+  ${SECTIONS.map(s => `<option value="${s}" ${s === sel ? "selected" : ""}>شعبة ${s}</option>`).join("")}</select>`;
+
+// ---------- الحضور والغياب ----------
+async function showAttendance() {
+  EB.setPage("الحضور والغياب", "teacher", () => EB.showTeacher());
+  attDate = attDate || todayISO();
+  app.innerHTML = `<div class="card">${secPicker(gSec, "aSecP")}
+    <label>التاريخ</label><input type="date" class="field" id="aDate" value="${attDate}" max="${todayISO()}"></div>
+    <div id="attBox"></div>`;
+  app.querySelector("#aSecP").onchange = e => { gSec = e.target.value; showAttendance(); };
+  app.querySelector("#aDate").onchange = e => { attDate = e.target.value || todayISO(); showAttendance(); };
+  const box = app.querySelector("#attBox");
+  if (!gSec) { box.innerHTML = stateCard("empty", "اختر الشعبة حتى تسجّل الغياب.", "list"); return; }
+  box.innerHTML = stateCard("loading", "جارٍ التحميل…");
+  let st, marks = {}, history = [];
+  try {
+    st = await sectionStudents(gSec);
+    const d = await getDoc(doc(db, "attendance", `${gSec}_${attDate}`));
+    if (d.exists()) marks = { ...(d.data().marks || {}) };
+    history = (await getDocs(query(collection(db, "attendance"), where("section", "==", gSec)))).docs.map(x => x.data());
+  } catch (e) { box.innerHTML = `<div class="error">تعذّر التحميل: ${esc(e.code)}. تأكد أن قواعد Firebase الجديدة منشورة.</div>`; return; }
+  if (!st.length) { box.innerHTML = stateCard("empty", "لا يوجد طلاب مقبولون في هذه الشعبة.", "list"); return; }
+  const LBL = { p: "حاضر", a: "غائب", e: "مجاز" };
+  const row = s => { const m = marks[s.id] || "p";
+    return `<div class="prow" data-id="${s.id}"><div class="pmid"><b>${esc(s.name)}</b></div>
+      <div style="display:flex;gap:4px">${["p", "a", "e"].map(k => `<button data-k="${k}" class="${m === k ? "primary" : "secondary"}"
+        style="padding:6px 10px;width:auto;margin:0;font-size:13px">${LBL[k]}</button>`).join("")}</div></div>`; };
+  const count = () => { const v = Object.values(marks); return `غائب ${v.filter(x => x === "a").length} · مجاز ${v.filter(x => x === "e").length} · حاضر ${st.length - v.length}`; };
+  // تقرير الغيابات لكل طالب من كل الأيام المسجّلة
+  const tot = id => history.filter(h => h.date !== attDate).reduce((t, h) => {
+    const m = (h.marks || {})[id]; if (m === "a") t.a++; if (m === "e") t.e++; return t; }, { a: 0, e: 0 });
+  box.innerHTML = `<div class="card"><div class="title-row"><b>شعبة ${esc(gSec)} · ${esc(attDate)}</b><span class="muted" id="aCnt">${count()}</span></div>
+      <div class="plist">${st.map(row).join("")}</div>
+      <button class="primary" id="aSave">حفظ الغياب</button><p id="aMsg"></p></div>
+    <div class="sect-h"><h2>تقرير الغيابات</h2><span class="muted">${history.length} يوم مسجّل</span></div>
+    <div class="card plist">${st.map(s => ({ s, t: tot(s.id) })).map(x => { if (marks[x.s.id] === "a") x.t.a++; if (marks[x.s.id] === "e") x.t.e++; return x; })
+      .sort((a, b) => b.t.a - a.t.a).map(x => `<div class="prow"><div class="pmid"><b>${esc(x.s.name)}</b></div>
+      <span class="${x.t.a >= 5 ? "pill gold" : "muted"}">غياب ${x.t.a}${x.t.e ? ` · مجاز ${x.t.e}` : ""}</span></div>`).join("")}</div>`;
+  box.querySelectorAll(".prow[data-id] [data-k]").forEach(b => b.onclick = () => {
+    const id = b.closest(".prow").dataset.id;
+    if (b.dataset.k === "p") delete marks[id]; else marks[id] = b.dataset.k;
+    b.parentElement.querySelectorAll("button").forEach(x => x.className = x === b ? "primary" : "secondary");
+    box.querySelector("#aCnt").textContent = count();
+  });
+  box.querySelector("#aSave").onclick = async e => {
+    const msg = box.querySelector("#aMsg"); e.currentTarget.disabled = true;
+    try {
+      await setDoc(doc(db, "attendance", `${gSec}_${attDate}`), { section: gSec, date: attDate, marks, at: serverTimestamp() });
+      msg.innerHTML = `<div class="ok" style="padding:10px;border-radius:10px">${ic("check")} تم حفظ غياب ${esc(attDate)}.</div>`;
+      setTimeout(showAttendance, 900);
+    } catch (err) { msg.innerHTML = `<div class="error">تعذّر الحفظ: ${esc(err.code)}</div>`; e.currentTarget.disabled = false; }
+  };
+}
+
+// ---------- كشف الدرجات ----------
+const examTotal = m => m && PARTS.some(([k]) => m[k] !== undefined && m[k] !== "")
+  ? PARTS.reduce((t, [k]) => t + (Number(m[k]) || 0), 0) : null;
+const avgOf = a => { const v = a.filter(x => x !== null); return v.length ? Math.round(v.reduce((x, y) => x + y, 0) / v.length) : null; };
+function kashfRow(g) {
+  const t = k => examTotal((g?.marks || {})[k]);
+  const s1 = avgOf([t("s1m1"), t("s1m2")]), mid = t("mid"), s2 = avgOf([t("s2m1"), t("s2m2")]);
+  return { cells: [t("s1m1"), t("s1m2"), s1, mid, t("s2m1"), t("s2m2"), s2], year: avgOf([s1, mid, s2]) };
+}
+const KASHF_HEAD = ["الشهر الأول", "الشهر الثاني", "معدل الفصل الأول", "نصف السنة", "الشهر الأول", "الشهر الثاني", "معدل الفصل الثاني", "السعي السنوي"];
+
+async function showGrades() {
+  EB.setPage("كشف الدرجات", "teacher", () => EB.showTeacher());
+  app.innerHTML = `<div class="tabs">
+      <button data-v="enter" class="${gView === "enter" ? "active" : ""}">إدخال الدرجات</button>
+      <button data-v="kashf" class="${gView === "kashf" ? "active" : ""}">الكشف</button></div>
+    <div class="card">${secPicker(gSec, "gSecP")}
+      ${gView === "enter" ? `<select class="field" id="gExamP">${EXAMS.map(([k]) => `<option value="${k}" ${k === gExam ? "selected" : ""}>${examName(k)}</option>`).join("")}</select>` : ""}</div>
+    <div id="gBox"></div>`;
+  app.querySelectorAll("[data-v]").forEach(b => b.onclick = () => { gView = b.dataset.v; showGrades(); });
+  app.querySelector("#gSecP").onchange = e => { gSec = e.target.value; showGrades(); };
+  const ex = app.querySelector("#gExamP"); if (ex) ex.onchange = e => { gExam = e.target.value; showGrades(); };
+  const box = app.querySelector("#gBox");
+  if (!gSec) { box.innerHTML = stateCard("empty", "اختر الشعبة.", "list"); return; }
+  box.innerHTML = stateCard("loading", "جارٍ التحميل…");
+  let st, grades = {};
+  try {
+    st = await sectionStudents(gSec);
+    (await getDocs(query(collection(db, "grades"), where("section", "==", gSec)))).docs.forEach(d => grades[d.id] = d.data());
+  } catch (e) { box.innerHTML = `<div class="error">تعذّر التحميل: ${esc(e.code)}. تأكد أن قواعد Firebase الجديدة منشورة.</div>`; return; }
+  if (!st.length) { box.innerHTML = stateCard("empty", "لا يوجد طلاب مقبولون في هذه الشعبة.", "list"); return; }
+  if (gView === "enter") return gradesEntry(box, st, grades);
+  gradesKashf(box, st, grades);
+}
+
+function gradesEntry(box, st, grades) {
+  const inp = (s, k, max) => { const v = (grades[s.id]?.marks?.[gExam] || {})[k];
+    return `<input class="field en" type="number" inputmode="numeric" min="0" max="${max}" data-k="${k}" data-max="${max}"
+      value="${v ?? ""}" style="margin:0;padding:8px 4px;text-align:center">`; };
+  box.innerHTML = `<div class="card"><div class="muted" style="margin-bottom:6px">${examName(gExam)} · شعبة ${esc(gSec)}</div>
+    <div style="overflow-x:auto"><table class="gtab"><thead><tr><th>الطالب</th>${PARTS.map(([, n, m]) => `<th>${n}<br><span class="muted en">${m}</span></th>`).join("")}<th>المجموع</th></tr></thead>
+    <tbody>${st.map(s => `<tr data-id="${s.id}"><td class="gname">${esc(s.name)}</td>${PARTS.map(([k, , m]) => `<td>${inp(s, k, m)}</td>`).join("")}<td class="gsum en"></td></tr>`).join("")}</tbody></table></div>
+    <button class="primary" id="gSave">حفظ الدرجات</button><p id="gMsg"></p></div>`;
+  const sum = tr => { const ins = [...tr.querySelectorAll("input")];
+    const any = ins.some(i => i.value !== "");
+    tr.querySelector(".gsum").textContent = any ? ins.reduce((t, i) => t + (Number(i.value) || 0), 0) : "—"; };
+  box.querySelectorAll("tbody tr").forEach(tr => { sum(tr); tr.querySelectorAll("input").forEach(i => i.oninput = () => {
+    i.style.outline = Number(i.value) > Number(i.dataset.max) || Number(i.value) < 0 ? "2px solid #c0392b" : ""; sum(tr); }); });
+  box.querySelector("#gSave").onclick = async e => {
+    const msg = box.querySelector("#gMsg");
+    const bad = [...box.querySelectorAll("input")].find(i => i.value !== "" && (Number(i.value) > Number(i.dataset.max) || Number(i.value) < 0));
+    if (bad) { msg.innerHTML = `<div class="error">في درجة أكبر من الحد (${bad.dataset.max}). صحّح المربع الأحمر.</div>`; bad.focus(); return; }
+    e.currentTarget.disabled = true;
+    try {
+      const batch = writeBatch(db);
+      box.querySelectorAll("tbody tr").forEach(tr => {
+        const s = st.find(x => x.id === tr.dataset.id), m = {};
+        tr.querySelectorAll("input").forEach(i => { if (i.value !== "") m[i.dataset.k] = Number(i.value); });
+        batch.set(doc(db, "grades", s.id), { name: s.name, section: s.section, marks: { [gExam]: m }, updated: serverTimestamp() }, { merge: true });
+      });
+      await batch.commit();
+      msg.innerHTML = `<div class="ok" style="padding:10px;border-radius:10px">${ic("check")} تم حفظ درجات ${examName(gExam)}.</div>`;
+    } catch (err) { msg.innerHTML = `<div class="error">تعذّر الحفظ: ${esc(err.code)}</div>`; }
+    e.currentTarget.disabled = false;
+  };
+}
+
+function gradesKashf(box, st, grades) {
+  const rows = st.map(s => ({ s, ...kashfRow(grades[s.id]) }));
+  const cell = v => v === null ? "—" : v;
+  const tableHtml = `<table class="gtab"><thead>
+      <tr><th rowspan="2">ت</th><th rowspan="2">اسم الطالب</th><th colspan="3">الفصل الأول</th><th rowspan="2">نصف السنة</th><th colspan="3">الفصل الثاني</th><th rowspan="2">السعي السنوي</th></tr>
+      <tr><th>شهر 1</th><th>شهر 2</th><th>المعدل</th><th>شهر 1</th><th>شهر 2</th><th>المعدل</th></tr></thead>
+    <tbody>${rows.map((r, i) => `<tr><td>${i + 1}</td><td class="gname">${esc(r.s.name)}</td>${r.cells.map(v => `<td class="en${v !== null && v < 50 ? " glow" : ""}">${cell(v)}</td>`).join("")}
+      <td class="en"><b>${cell(r.year)}</b></td></tr>`).join("")}</tbody></table>`;
+  box.innerHTML = `<div class="card"><div style="overflow-x:auto">${tableHtml}</div>
+    <div class="muted" style="font-size:12.5px;margin:8px 0">كل امتحان من 100 (Listening 10 · Reading 5 · Speaking 5 · تحريري 80). المعدلات والسعي تُحسب تلقائياً. الأحمر = أقل من 50.</div>
+    <div style="display:flex;gap:8px"><button class="primary" id="kPdf">${ic("install")} PDF</button><button class="secondary" id="kXls">${ic("install")} Excel</button></div>
+    <p id="kMsg"></p></div>`;
+  box.querySelector("#kXls").onclick = () => {
+    const q = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const head = ["ت", "اسم الطالب", "شهر 1 – ف1", "شهر 2 – ف1", "معدل الفصل الأول", "نصف السنة", "شهر 1 – ف2", "شهر 2 – ف2", "معدل الفصل الثاني", "السعي السنوي"];
+    const lines = [head.map(q).join(","), ...rows.map((r, i) => [i + 1, r.s.name, ...r.cells, r.year].map(v => q(v ?? "")).join(","))];
+    const blob = new Blob(["﻿" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
+    EB.saveFile(blob, `كشف درجات - شعبة ${gSec}.csv`);
+  };
+  box.querySelector("#kPdf").onclick = async e => {
+    const msg = box.querySelector("#kMsg"); e.currentTarget.disabled = true;
+    try {
+      await EB.htmlPdf(`<h3 style="margin:0 0 10px">كشف درجات اللغة الإنكليزية · السادس الإعدادي · شعبة ${esc(gSec)}</h3>${tableHtml}`,
+        `كشف درجات - شعبة ${gSec}.pdf`, t => msg.textContent = t);
+      msg.textContent = "";
+    } catch (err) { msg.innerHTML = `<div class="error">${esc(err.message)}</div>`; }
+    e.currentTarget.disabled = false;
+  };
+}
+
 // تصحيح كتابات الطلاب (مثل Busuu: الطالب يكتب والأستاذ يصحّح)
 let wrFilter = "pending";
 async function showWritings() {
@@ -788,8 +963,16 @@ async function uploadNotes(files) {
         await setDoc(doc(db, "bookPages", pg.id), { img: pg.img });
         msg.textContent = `⏳ ${file.name}: جارٍ رفع الصفحات… ${++k} / ${data.pages.length}`;
       }
-      for (const [u, list] of Object.entries(data.units))
-        await setDoc(doc(db, "bookPages", "notes-u" + u), { data: JSON.stringify(list), updated: serverTimestamp() });
+      for (const [u, list] of Object.entries(data.units)) {
+        let all = list;
+        // ملزمة إضافية (mode: "add"): تنضاف بجانب الشرح الموجود بدل ما تمسحه
+        if (data.mode === "add") {
+          const old = await getDocFromServer(doc(db, "bookPages", "notes-u" + u)).catch(() => null);
+          const prev = old && old.exists() ? JSON.parse(old.data().data) : [];
+          all = prev.filter(p => p.src !== data.src).concat(list);
+        }
+        await setDoc(doc(db, "bookPages", "notes-u" + u), { data: JSON.stringify(all), updated: serverTimestamp() });
+      }
       pagesN += data.pages.length; unitsN += Object.keys(data.units).length;
     }
     msg.innerHTML = `<div class="ok" style="padding:10px;border-radius:10px">${ic("check")} تم رفع شرح ${unitsN} وحدات (${pagesN} صفحة).</div>`;

@@ -100,5 +100,16 @@ service cloud.firestore {
                     && request.resource.data.n == resource.data.n + 1 && request.resource.data.n <= 50;
       allow delete: if isTeacher();
     }
+
+    // الحضور والغياب: الأستاذ فقط
+    match /attendance/{id} {
+      allow read, write: if isTeacher();
+    }
+
+    // كشف الدرجات: الأستاذ يكتب، والطالب يقرأ درجاته فقط
+    match /grades/{uid} {
+      allow read:  if isTeacher() || (signedIn() && request.auth.uid == uid);
+      allow write: if isTeacher();
+    }
   }
 }
