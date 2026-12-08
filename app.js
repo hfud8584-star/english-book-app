@@ -23,6 +23,15 @@ function save() {
 
 const openUnits = () => UNITS.filter(u => !u.locked);
 
+// آخر مكان فتحه الطالب (الوحدة والتبويب وصفحة الكتاب) — يُحفظ على الجهاز فقط
+const LAST_KEY = "aj-last-place";
+let lastPlace = {};
+try { lastPlace = JSON.parse(localStorage.getItem(LAST_KEY) || "{}") || {}; } catch (e) {}
+function rememberPlace(unit, tab, page) {
+  lastPlace = { unit, tab, page: page || (lastPlace.unit === unit ? lastPlace.page : 0) };
+  try { localStorage.setItem(LAST_KEY, JSON.stringify(lastPlace)); } catch (e) {}
+}
+
 // نسبة إنجاز وحدة واحدة = متوسط (درجة الاختبار + نسبة الكلمات المحفوظة)
 function unitPercent(u) {
   const quiz  = progress.quiz[u.number] || 0;
@@ -83,6 +92,15 @@ function ic(name, size) {
   return `<svg class="ic"${st} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON_PATHS[name] || ""}</svg>`;
 }
 window.ic = ic;
+
+// ---------- شكل موحّد للتحميل والصفحات الفارغة والأخطاء ----------
+// kind: "loading" | "empty" | "error"، والأيقونة اختيارية للصفحات الفارغة
+function stateCard(kind, msg, icon) {
+  const sign = kind === "loading" ? `<span class="spin" aria-hidden="true"></span>`
+    : `<span class="state-ic">${ic(kind === "error" ? "alert" : (icon || "notes"), 30)}</span>`;
+  return `<div class="card state ${kind}" ${kind === "loading" ? 'role="status"' : kind === "error" ? 'role="alert"' : ""}>${sign}<p>${msg}</p></div>`;
+}
+window.stateCard = stateCard;
 
 // =====================================================
 //  النقاط (XP) وسلسلة الأيام والهدف اليومي — مثل تطبيقات تعلّم اللغات
@@ -264,13 +282,16 @@ function showHome() {
   setPage("AJ English", "home");
   const p = totalPercent();
   if (!UNITS.length) {
-    app.innerHTML = `<div class="card">لم يُرفع محتوى الكتاب بعد. سيظهر هنا عندما يرفعه الأستاذ.</div>`;
+    app.innerHTML = stateCard("empty", "لم يُرفع محتوى الكتاب بعد. سيظهر هنا عندما يرفعه الأستاذ.", "book");
     return;
   }
   game();
   const goal = Math.min(100, Math.round(progress.daily.xp / DAILY_GOAL * 100));
   const streak = streakNow();
-  const current = UNITS.find(u => !u.locked && unitPercent(u) < 80) || UNITS.find(u => !u.locked);
+  const lastU = UNITS.find(u => !u.locked && u.number === lastPlace.unit);
+  const current = lastU || UNITS.find(u => !u.locked && unitPercent(u) < 80) || UNITS.find(u => !u.locked);
+  const lastTab = lastU && TABS.find(t => t[0] === lastPlace.tab);
+  const where = lastTab ? `آخر مكان: ${lastTab[1]}${lastTab[0] === "book" && lastPlace.page > 1 ? ` · صفحة <bdi>${lastPlace.page}</bdi>` : ""}` : "";
   const cp = current ? unitPercent(current) : 0;
   const lessons = u => (u.reading || []).length;
   app.innerHTML = `
@@ -295,9 +316,9 @@ function showHome() {
     <button class="card continue" id="cont">
       <span class="cnum en">${current.number}</span>
       <span class="info"><b class="en">Unit ${current.number}${current.name ? " · " + current.name : ""}</b>
-        <span class="muted">${lessons(current)} دروس · ${current.words.length} كلمة</span>
+        <span class="muted">${where || `${lessons(current)} دروس · ${current.words.length} كلمة`}</span>
         ${bar(cp)}</span>
-      <span class="go">${cp ? "تابع" : "ابدأ"}</span>
+      <span class="go">${cp || lastTab ? "تابع" : "ابدأ"}</span>
     </button>` : ""}
     <div id="tasks"></div>
     <div class="sect-h"><h2>الوحدات</h2><span class="muted">${UNITS.length} وحدات</span></div>
@@ -305,7 +326,7 @@ function showHome() {
     <div class="sect-h"><h2>أدوات إضافية</h2></div>
     <div id="install"></div>`;
 
-  if (current) document.getElementById("cont").onclick = () => showUnit(current, "book");
+  if (current) document.getElementById("cont").onclick = () => showUnit(current, lastTab ? lastTab[0] : "book");
   const grid = document.getElementById("path");
   UNITS.forEach(u => {
     const pc = u.locked ? 0 : unitPercent(u);
@@ -470,6 +491,7 @@ const TABS = [
 ];
 
 function showUnit(u, tab) {
+  rememberPlace(u.number, tab);
   setPage("Unit " + u.number, "home", showHome);
   app.innerHTML = `<div class="card unit-banner">
       <div style="flex:1;min-width:0">${u.name ? `<div class="eyebrow en">UNIT ${u.number}</div>` : ""}
@@ -501,7 +523,7 @@ function showUnit(u, tab) {
 // u.explain = [ { lesson: رقم الدرس، title: العنوان، html: نص الشرح } ]  (شرح الأستاذ)
 // شرح الملازم من Firebase: [ { key: "1" | "rev" | "lit", label, title, html: شكل القاعدة, pages: [معرّفات الصور] } ]
 async function showExplain(u, content) {
-  content.innerHTML = `<div class="card center muted">⏳ جارٍ التحميل…</div>`;
+  content.innerHTML = stateCard("loading", "جارٍ التحميل…");
   let notes = [];
   try { notes = (EB.loadNotes && await EB.loadNotes(u.number)) || []; } catch (e) {}
   const own = u.explain || [];
@@ -510,8 +532,7 @@ async function showExplain(u, content) {
   const rank = k => k === "rev" ? 1000 : k === "lit" ? 1001 : +k;
   parts.sort((a, b) => rank(a.key) - rank(b.key));
   if (!parts.length) {
-    content.innerHTML = `<div class="card" style="text-align:center">
-      <div class="empty-ic">${ic("teach", 34)}</div><p>شرح هذه الوحدة سيُضاف قريباً</p></div>`;
+    content.innerHTML = stateCard("empty", "شرح هذه الوحدة سيُضاف قريباً", "teach");
     return;
   }
   content.innerHTML = "";
@@ -774,9 +795,11 @@ async function getAct(u) {
 function actFail(A, content, retry, emptyMsg) {
   if (A && A.error) {
     const m = A.error === "denied" ? "حسابك غير مفعّل لهذا القسم. راجع الأستاذ." : "تعذّر التحميل. تأكد من الإنترنت.";
-    content.innerHTML = `<div class="card center"><div class="muted">${m}</div><button class="secondary" style="margin-top:10px" id="actRetry">إعادة المحاولة</button></div>`;
+    content.innerHTML = stateCard("error", m);
+    content.firstChild.insertAdjacentHTML("beforeend", `<button class="secondary" id="actRetry">إعادة المحاولة</button>`);
   } else {
-    content.innerHTML = `<div class="card center"><div class="muted">${emptyMsg}</div><button class="secondary" style="margin-top:10px" id="actRetry">تحديث</button></div>`;
+    content.innerHTML = stateCard("empty", emptyMsg, "pencil");
+    content.firstChild.insertAdjacentHTML("beforeend", `<button class="secondary" id="actRetry">تحديث</button>`);
   }
   content.querySelector("#actRetry").onclick = retry;
 }
@@ -789,7 +812,7 @@ function actDone(key, score, total) {
   if (pc > (progress.activity[key] || 0)) { progress.activity[key] = pc; save(); }
 }
 async function showActivity(u, content) {
-  content.innerHTML = `<div class="card center muted">⏳ جارٍ تحميل النشاط…</div>`;
+  content.innerHTML = stateCard("loading", "جارٍ تحميل النشاط…");
   const A = await getAct(u);
   if (!A || A.error || !A.lessons) return actFail(A, content, () => showActivity(u, content), "نشاط هذه الوحدة لم يُرفع بعد.");
   progress.activity = progress.activity || {};
@@ -877,7 +900,8 @@ function renderEx(u, li, e) {
           const ok = okList.includes(normAns(inp.value));
           inp.classList.remove("ok", "no"); inp.classList.add(ok ? "ok" : "no");
           const old = inp.nextElementSibling; if (old && old.classList.contains("fix")) old.remove();
-          if (ok) score++; else inp.insertAdjacentHTML("afterend", `<span class="fix">${esc([].concat(acc)[0])}</span>`);
+          if (ok) { score++; inp.insertAdjacentHTML("afterend", `<span class="fix mark-ok" aria-label="صح">✓</span>`); }
+          else inp.insertAdjacentHTML("afterend", `<span class="fix"><span aria-label="غلط">✗ </span>${esc([].concat(acc)[0])}</span>`);
         });
       });
       const old = card.querySelector(".ex-res"); if (old) old.remove();
@@ -937,7 +961,7 @@ function renderEx(u, li, e) {
         const ok = sel.value === s; if (ok) score++;
         sel.classList.remove("ok", "no"); sel.classList.add(ok ? "ok" : "no");
         const row = sel.parentElement, old = row.querySelector(".fix"); if (old) old.remove();
-        if (!ok) row.insertAdjacentHTML("beforeend", `<span class="fix en">${esc(s)}</span>`);
+        row.insertAdjacentHTML("beforeend", ok ? `<span class="fix mark-ok" aria-label="صح">✓</span>` : `<span class="fix en">✗ ${esc(s)}</span>`);
       });
       const old = card.querySelector(".ex-res"); if (old) old.remove();
       chk.after(finish(score, words.length));
@@ -987,7 +1011,7 @@ function yearsLabel(y) {
   }).join("");
 }
 async function showWizari(u, content) {
-  content.innerHTML = `<div class="card center muted">⏳ جارٍ التحميل…</div>`;
+  content.innerHTML = stateCard("loading", "جارٍ التحميل…");
   const A = await getAct(u);
   const T = A && A.wizari;
   if (!T || !T.length) return actFail(A, content, () => showWizari(u, content), "لا توجد أسئلة وزارية لهذه الوحدة بعد.");
@@ -1076,8 +1100,7 @@ function showWizTopic(u, T, ti, content) {
 // الفيديو: يقبل رابط يوتيوب أو ملف mp4
 function showVideo(u, content) {
   if (!u.video) {
-    content.innerHTML = `<div class="card" style="text-align:center">
-      <div class="empty-ic">${ic("video", 34)}</div><p>فيديو شرح هذه الوحدة سيُضاف قريباً</p></div>`;
+    content.innerHTML = stateCard("empty", "فيديو شرح هذه الوحدة سيُضاف قريباً", "video");
     return;
   }
   const yt = u.video.match(/(?:youtu\.be\/|v=|shorts\/)([\w-]{11})/);
@@ -1088,7 +1111,7 @@ function showVideo(u, content) {
 
 function showSummary(u, content) {
   const items = (u.summary || []).filter(s => !(u.explain && s.startsWith("<div")));
-  if (!items.length) { content.innerHTML = `<div class="card center muted">لا يوجد ملخص لهذه الوحدة.</div>`; return; }
+  if (!items.length) { content.innerHTML = stateCard("empty", "لا يوجد ملخص لهذه الوحدة.", "notes"); return; }
   content.innerHTML = `<div class="card en"><h2>Summary</h2>
     <ul>${u.summary.filter(s => !(u.explain && s.startsWith("<div"))).map(s => `<li style="margin-bottom:10px;line-height:1.6">${s}</li>`).join("")}</ul></div>`;
 }
@@ -1217,12 +1240,12 @@ let bookIndex = null;
 const bookPos = {};                 // آخر صفحة فتحها الطالب في كل وحدة
 async function showBook(u, content) {
   loadBookDict();
-  content.innerHTML = `<div class="card center muted">جارٍ تحميل الكتاب…</div>`;
+  content.innerHTML = stateCard("loading", "جارٍ تحميل الكتاب…");
   try { bookIndex = bookIndex || (EB.loadBookIndex ? await EB.loadBookIndex() : {}); }
-  catch (e) { content.innerHTML = `<div class="card center muted">تعذّر تحميل الكتاب. تأكد من الإنترنت.</div>`; return; }
+  catch (e) { content.innerHTML = stateCard("error", "تعذّر تحميل الكتاب. تأكد من الإنترنت."); return; }
   const total = bookIndex[u.number] || 0;
-  if (!total) { content.innerHTML = `<div class="card center muted">صفحات هذه الوحدة لم تُرفع بعد.</div>`; return; }
-  let n = Math.min(bookPos[u.number] || 1, total), zoom = false;
+  if (!total) { content.innerHTML = stateCard("empty", "صفحات هذه الوحدة لم تُرفع بعد.", "pages"); return; }
+  let n = Math.min(bookPos[u.number] || (lastPlace.unit === u.number && lastPlace.page) || 1, total), zoom = false;
   content.innerHTML = `
     <div class="book-bar">
       <button class="secondary" id="bPrev">${ic("prev")}</button>
@@ -1235,7 +1258,7 @@ async function showBook(u, content) {
     <div class="muted center" style="margin-top:8px">${ic("volume")} اضغط على أي فقرة لتسمعها · اسحب الصفحة للتقليب</div>`;
   const img = content.querySelector("#bImg"), box = content.querySelector("#bBox"), hots = content.querySelector("#bHots");
   async function go(k) {
-    n = Math.max(1, Math.min(total, k)); bookPos[u.number] = n;
+    n = Math.max(1, Math.min(total, k)); bookPos[u.number] = n; rememberPlace(u.number, "book", n);
     content.querySelector("#bN").textContent = n;
     content.querySelector("#bPrev").disabled = n === 1;
     content.querySelector("#bNext").disabled = n === total;
