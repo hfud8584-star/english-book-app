@@ -664,7 +664,7 @@ async function makeLessonPdf(u, part, share, say) {
 }
 
 // حفظ ملف: مشاركة من التلفون إذا ممكن، وإلا تنزيل
-EB.saveFile = async (blob, name) => {
+async function saveFile(blob, name) {
   const file = new File([blob], name, { type: blob.type });
   if (navigator.canShare && navigator.canShare({ files: [file] })) {
     try { await navigator.share({ files: [file], title: name }); return; }
@@ -674,9 +674,9 @@ EB.saveFile = async (blob, name) => {
   a.href = URL.createObjectURL(blob); a.download = name;
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-};
+}
 // يحوّل HTML (مثل كشف الدرجات) إلى PDF أفقي باسم الأستاذ
-EB.htmlPdf = async (html, name, say) => {
+async function htmlPdf(html, name, say) {
   say("⏳ تجهيز…");
   await loadScript("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js");
   await loadScript("https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js");
@@ -701,8 +701,8 @@ EB.htmlPdf = async (html, name, say) => {
       pdf.addImage(piece.toDataURL("image/jpeg", 0.9), "JPEG", M, M, W - 2 * M, piece.height * r);
     }
   } finally { box.remove(); }
-  await EB.saveFile(pdf.output("blob"), name);
-};
+  await saveFile(pdf.output("blob"), name);
+}
 
 // =====================================================
 //  الذكاء الاصطناعي: مساعد الطالب، شرح الغلط، التحقق من الإجابة
@@ -1536,6 +1536,7 @@ document.querySelectorAll("nav button").forEach(b => b.onclick = () => PAGES[b.d
 // ---------- ما يحتاجه auth.js من هذا الملف ----------
 // التطبيق لا يبدأ هنا؛ يبدأ من auth.js بعد تسجيل الدخول والموافقة
 const EB = window.EB = {
+  saveFile, htmlPdf,
   setPage, bar, pct, showHome,
   setUnits(list) { UNITS = list; },
   getUnits() { return UNITS; },
