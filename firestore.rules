@@ -111,5 +111,12 @@ service cloud.firestore {
       allow read:  if isTeacher() || (signedIn() && request.auth.uid == uid);
       allow write: if isTeacher();
     }
+
+    // مشاكل الطلاب: كل طالب يرسل مشاكله فقط، والأستاذ يقرأها ويحذفها بعد الحل
+    match /problems/{id} {
+      allow create: if signedIn() && request.resource.data.uid == request.auth.uid
+                    && request.resource.data.msg is string && request.resource.data.msg.size() <= 600;
+      allow read, update, delete: if isTeacher();
+    }
   }
 }
