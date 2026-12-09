@@ -18,6 +18,7 @@ import { initializeFirestore, getFirestore, persistentLocalCache, doc, getDoc, s
          deleteDoc, onSnapshot, collection, getDocs, serverTimestamp, deleteField,
          getDocFromCache, getDocFromServer, query, where, addDoc, writeBatch }
          from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { showClassroom } from "./classroom.js";
 
 const app = document.getElementById("app");
 
@@ -245,6 +246,8 @@ async function enterBook(user, data) {
   EB.me = { uid: user.uid, name: (data && data.name) || user.displayName || "", section: (data && data.section) || "", teacher: !data };
   screen(stateCard("loading", "جارٍ تحميل الكتاب…"));
   EB.setUnits(await loadUnits());
+  // روابط فيديو سكشنات الأدب (يضيفها الأستاذ من أدوات الصف)
+  getDoc(doc(db, "lessons", "classroom-videos")).then(d => { EB.litVideos = d.exists() ? d.data().map || {} : {}; }).catch(() => {});
 
   if (data) { // طالب (وليس الأستاذ): نحفظ تقدّمه في حسابه ليراه الأستاذ
     EB.loadProgress(data.progress);
@@ -368,6 +371,7 @@ EB.showTeacher = async function showTeacher() {
       <button id="tStats">${ic("chart", 24)}<b>الإحصائيات</b></button>
       <button id="tAtt">${ic("clock", 24)}<b>الحضور والغياب</b></button>
       <button id="tGrades">${ic("exam", 24)}<b>كشف الدرجات</b></button>
+      <button id="tClass">${ic("teach", 24)}<b>أدوات الصف</b></button>
     </div>
     <button class="card unit" id="wrBtn" style="font:inherit;color:inherit">
       <span class="num">${ic("teach", 24)}</span>
@@ -421,6 +425,7 @@ EB.showTeacher = async function showTeacher() {
   app.querySelector("#tStats").onclick = () => showStats(students);
   app.querySelector("#tAtt").onclick = () => showAttendance();
   app.querySelector("#tGrades").onclick = () => showGrades();
+  app.querySelector("#tClass").onclick = () => showClassroom({ db, doc, getDoc, setDoc, sectionStudents, SECTIONS });
   getDocs(query(collection(db, "writings"), where("status", "==", "pending")))
     .then(q => { const c = app.querySelector("#wrCount"); if (c) c.textContent = q.size ? `${q.size} جديدة` : "لا جديد"; })
     .catch(() => { const c = app.querySelector("#wrCount"); if (c) c.textContent = "—"; });

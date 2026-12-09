@@ -907,6 +907,9 @@ function renderEx(u, li, e) {
       `<div class="lit-text en"></div>` +
       (e.gloss && e.gloss.length ? `<details class="lit-gloss"><summary>Glossary · معاني الكلمات</summary>${e.gloss.map(g => `<div class="en">${esc(g)}</div>`).join("")}</details>` : "");
     if (e.story) b.querySelector(".lit-story p").textContent = e.story;
+    // فيديو شرح السكشن (دقيقتين) إذا أضافه الأستاذ
+    const vurl = (EB.litVideos || {})[u.number + "-" + li], vid = vurl && (vurl.match(/(?:youtu\.be\/|v=|shorts\/|embed\/)([\w-]{11})/) || [])[1];
+    if (vid) b.insertAdjacentHTML("afterbegin", `<details class="lit-gloss" open><summary>🎬 فيديو شرح السكشن</summary><iframe class="video" src="https://www.youtube.com/embed/${vid}" allowfullscreen></iframe></details>`);
     const tx = b.querySelector(".lit-text");
     e.paras.forEach(p => {
       if (p.startsWith("## ")) { tx.insertAdjacentHTML("beforeend", `<h4 class="lit-h">${esc(p.slice(3))}</h4>`); return; }
