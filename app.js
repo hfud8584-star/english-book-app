@@ -96,11 +96,41 @@ window.ic = ic;
 // ---------- شكل موحّد للتحميل والصفحات الفارغة والأخطاء ----------
 // kind: "loading" | "empty" | "error"، والأيقونة اختيارية للصفحات الفارغة
 function stateCard(kind, msg, icon) {
+  if (kind === "error") setTimeout(() => report(String(msg).replace(/<[^>]+>/g, ""), "shown"), 0);
   const sign = kind === "loading" ? `<span class="spin" aria-hidden="true"></span>`
     : `<span class="state-ic">${ic(kind === "error" ? "alert" : (icon || "notes"), 30)}</span>`;
   return `<div class="card state ${kind}" ${kind === "loading" ? 'role="status"' : kind === "error" ? 'role="alert"' : ""}>${sign}<p>${msg}</p></div>`;
 }
 window.stateCard = stateCard;
+
+// =====================================================
+//  سجل المشاكل: كل خطأ يصير عند الطالب ينحفظ ويوصل للأستاذ (صفحة «المشاكل»)
+//  إذا الطالب بعده ما داخل، ينحفظ بالجهاز ويوصل أول ما يدخل
+// =====================================================
+const APP_V = "v37";
+const probSeen = new Set();
+function report(msg, kind = "error") {
+  msg = String(msg || "").replace(/\s+/g, " ").trim().slice(0, 500);
+  if (!msg || /ResizeObserver|^Script error\.?$|fonts\.g|AbortError/i.test(msg)) return;
+  if (probSeen.has(msg) || probSeen.size > 25) return; probSeen.add(msg);
+  const p = { msg, kind, where: (document.getElementById("title") || {}).textContent || "", t: Date.now(), v: APP_V };
+  try { const q = JSON.parse(localStorage.getItem("probQ") || "[]"); q.push(p); localStorage.setItem("probQ", JSON.stringify(q.slice(-20))); } catch (e) {}
+  flushProblems();
+}
+async function flushProblems() {
+  if (!window.EB || !EB.sendProblem) return;
+  let q = [];
+  try { q = JSON.parse(localStorage.getItem("probQ") || "[]"); localStorage.setItem("probQ", "[]"); } catch (e) {}
+  for (const p of q) { try { await EB.sendProblem(p); } catch (e) {} }
+}
+addEventListener("error", e => {
+  if (e.target && e.target !== window && (e.target.src || e.target.href)) {
+    const u = e.target.src || e.target.href;
+    if (!u || u.startsWith("data:") || u === location.href || /fonts\.g/.test(u) || (e.target.tagName === "IMG" && !e.target.getAttribute("src"))) return;
+    return report("ملف ما تحمّل: " + u.split("?")[0].split("/").pop(), "load"); }
+  report((e.message || "خطأ") + (e.filename ? ` (${e.filename.split("/").pop()}:${e.lineno})` : ""));
+}, true);
+addEventListener("unhandledrejection", e => report(e.reason && (e.reason.code ? e.reason.code + " " : "") + (e.reason && e.reason.message || e.reason)));
 
 // =====================================================
 //  النقاط (XP) وسلسلة الأيام والهدف اليومي — مثل تطبيقات تعلّم اللغات
@@ -1578,6 +1608,25 @@ function showReview() {
 // =====================================================
 //  صفحة التقدّم
 // =====================================================
+// زر «عندك مشكلة؟»: الطالب يكتب مشكلته وتوصل للأستاذ
+function problemCard() {
+  return `<details class="card"><summary><b>${ic("alert")} عندك مشكلة بالتطبيق؟</b> <span class="muted">اكتبها وتوصل للأستاذ</span></summary>
+    <textarea class="field" id="probTxt" rows="3" maxlength="400" placeholder="مثلاً: صفحة الكتاب ما تفتح، الصوت ما يشتغل…"></textarea>
+    <button class="primary" id="probSend">إرسال للأستاذ</button><p id="probMsg"></p></details>`;
+}
+function bindProblemCard() {
+  const b = document.getElementById("probSend"); if (!b) return;
+  b.onclick = async () => {
+    const t = document.getElementById("probTxt").value.trim(), m = document.getElementById("probMsg");
+    if (t.length < 3) { m.textContent = "اكتب المشكلة أولاً."; return; }
+    b.disabled = true;
+    try { await EB.sendProblem({ msg: t.slice(0, 400), kind: "student", where: "", t: Date.now(), v: APP_V });
+      m.innerHTML = `<span class="ok" style="padding:6px 10px;border-radius:8px">${ic("check")} وصلت للأستاذ. شكراً!</span>`; document.getElementById("probTxt").value = ""; }
+    catch (e) { m.textContent = "ما وصلت، تأكد من الإنترنت وحاول مرة ثانية."; }
+    b.disabled = false;
+  };
+}
+
 function showProgress() {
   setPage("تقدّمي", "progress");
   app.innerHTML = `<div class="card hero hero-row"><div style="flex:1"><div class="eyebrow">التقدّم</div>
@@ -1595,8 +1644,10 @@ function showProgress() {
             <span>${ic("words")} الكلمات: <b><bdi>${known}/${u.words.length}</bdi></b></span></div></div>
       </div>`;
     }).join("") + `</div>` +
+    (EB.me && !EB.me.teacher ? problemCard() : "") +
     `<button class="secondary" id="reset">مسح التقدّم والبدء من جديد</button>
      <button class="secondary" id="logout">${ic("logout")} تسجيل الخروج</button>`;
+  bindProblemCard();
   app.querySelector("#logout").onclick = () => EB.logout && EB.logout();
   app.querySelector("#reset").onclick = () => {
     if (confirm("هل تريد مسح كل تقدّمك؟")) {
@@ -1642,7 +1693,7 @@ document.querySelectorAll("nav button").forEach(b => b.onclick = () => PAGES[b.d
 showHome = track(showHome); showUnit = track(showUnit); showReview = track(showReview);
 showProgress = track(showProgress); startExam = track(startExam); runTest = track(runTest);
 const EB = window.EB = {
-  track,
+  track, report, flushProblems, APP_V,
   saveFile, htmlPdf,
   setPage, bar, pct, showHome,
   setUnits(list) { UNITS = list; },

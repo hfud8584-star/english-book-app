@@ -257,10 +257,69 @@ async function enterBook(user, data) {
       timer = setTimeout(() => updateDoc(doc(db, "users", user.uid),
         { progress: p, lastSeen: serverTimestamp() }).catch(() => {}), 1500);
     };
-    updateDoc(doc(db, "users", user.uid), { lastSeen: serverTimestamp() }).catch(() => {});
+    updateDoc(doc(db, "users", user.uid), { lastSeen: serverTimestamp(), lastLogin: serverTimestamp() }).catch(() => {});
+    // إشارة «موجود الآن»: كل 3 دقائق والتطبيق مفتوح قدامه
+    clearInterval(beatTimer);
+    beatTimer = setInterval(() => { if (document.visibilityState === "visible")
+      updateDoc(doc(db, "users", user.uid), { lastSeen: serverTimestamp() }).catch(() => {}); }, 180000);
   }
+  // سجل المشاكل: يوصل للأستاذ مع اسم الطالب وشعبته وجهازه
+  EB.sendProblem = p => addDoc(collection(db, "problems"), {
+    uid: user.uid, name: EB.me.teacher ? "الأستاذ" : EB.me.name, section: EB.me.section || "",
+    msg: String(p.msg).slice(0, 500), kind: p.kind || "error", where: String(p.where || "").slice(0, 60),
+    v: p.v || "", device: deviceName(), when: p.t || Date.now(), at: serverTimestamp() });
+  EB.flushProblems && EB.flushProblems();
+  if (!data) watchStudents();
   nav.style.display = "";
   EB.showHome();
+}
+let beatTimer = null, watchOff = null, liveUsers = [], liveProblems = 0;
+function deviceName() {
+  const u = navigator.userAgent;
+  const os = /iPhone|iPad/.test(u) ? "آيفون" : /Android/.test(u) ? "أندرويد" : /Windows/.test(u) ? "ويندوز" : /Mac/.test(u) ? "ماك" : "جهاز";
+  const br = /wv\)/.test(u) ? "التطبيق" : /CriOS|Chrome/.test(u) ? "Chrome" : /Safari/.test(u) ? "Safari" : /Firefox/.test(u) ? "Firefox" : "";
+  return (os + " · " + br).slice(0, 40);
+}
+const ONLINE_MS = 5 * 60 * 1000;
+const isOnline = s => s.lastSeen && s.lastSeen.toMillis && Date.now() - s.lastSeen.toMillis() < ONLINE_MS;
+// الأستاذ: نراقب الطلاب مباشرة، ويطلع إشعار صغير أول ما يدخل طالب
+function watchStudents() {
+  if (watchOff) return;
+  let first = true;
+  const seen = {};
+  watchOff = onSnapshot(collection(db, "users"), snap => {
+    liveUsers = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(s => s.status === "approved");
+    liveUsers.forEach(s => {
+      const t = s.lastLogin && s.lastLogin.toMillis ? s.lastLogin.toMillis() : 0;
+      if (!first && t && t !== seen[s.id] && Date.now() - t < 60000) toast(`🟢 دخل التطبيق: <b>${esc(s.name)}</b> <span>· شعبة ${esc(s.section || "")}</span>`);
+      seen[s.id] = t;
+    });
+    first = false;
+    updateLive();
+  }, () => {});
+  onSnapshot(collection(db, "problems"), q => { liveProblems = q.size; updateLive(); }, () => {});
+  setInterval(updateLive, 60000);
+}
+function updateLive() {
+  const on = liveUsers.filter(isOnline);
+  const el = document.getElementById("liveBox");
+  if (el) el.innerHTML = liveHtml(on);
+  const pc = document.getElementById("probCount");
+  if (pc) pc.textContent = liveProblems ? `${liveProblems} مشكلة` : "لا مشاكل";
+  const dot = document.getElementById("liveDot");
+  if (dot) dot.textContent = on.length;
+}
+function liveHtml(on) {
+  const today = liveUsers.filter(s => s.lastLogin && s.lastLogin.toMillis && new Date(s.lastLogin.toMillis()).toDateString() === new Date().toDateString()).length;
+  return `<div class="title-row"><b><span class="ldot"></span> بالتطبيق الآن: <bdi>${on.length}</bdi></b><span class="muted">دخلوا اليوم: <bdi>${today}</bdi></span></div>
+    ${on.length ? `<div class="lchips">${on.sort((a, b) => String(a.section || "").localeCompare(String(b.section || ""))).map(s => `<span class="lchip">${esc(String(s.name || "طالب").split(/\s+/).slice(0, 2).join(" "))} <small>${esc(s.section)}</small></span>`).join("")}</div>` : `<div class="muted">ما أحد فاتح التطبيق هسه.</div>`}`;
+}
+function toast(html) {
+  const t = document.createElement("div");
+  t.className = "ltoast"; t.innerHTML = html;
+  document.body.appendChild(t);
+  setTimeout(() => t.classList.add("show"), 20);
+  setTimeout(() => { t.classList.remove("show"); setTimeout(() => t.remove(), 400); }, 6000);
 }
 
 
@@ -372,6 +431,11 @@ EB.showTeacher = async function showTeacher() {
       <button class="primary" id="nAdd">إضافة الطالب</button>
       <p id="nMsg"></p>
     </div>
+    <div class="card" id="liveBox">${liveHtml(liveUsers.filter(isOnline))}</div>
+    <button class="card unit" id="probBtn" style="font:inherit;color:inherit">
+      <span class="num">${ic("alert", 24)}</span>
+      <span class="info"><span class="title-row"><b>مشاكل الطلاب</b><span class="pill gold" id="probCount">${liveProblems ? liveProblems + " مشكلة" : "…"}</span></span>
+        <div class="muted">الأخطاء اللي صارت عند كل طالب، واللي كتبها الطلاب بنفسهم</div></span></button>
     <div class="ttiles">
       <button id="tAnn">${ic("bell", 24)}<b>الإعلانات</b></button>
       <button id="tHw">${ic("list", 24)}<b>الواجبات</b></button>
@@ -427,6 +491,8 @@ EB.showTeacher = async function showTeacher() {
   app.querySelector("#actfile").onchange = e => uploadActivity(e.target.files[0]);
   app.querySelector("#notesfile").onchange = e => uploadNotes([...e.target.files]);
   app.querySelector("#wrBtn").onclick = () => showWritings();
+  app.querySelector("#probBtn").onclick = () => showProblems();
+  watchStudents();
   app.querySelector("#tAnn").onclick = () => showAnnTeacher();
   app.querySelector("#tHw").onclick = () => showHwTeacher();
   app.querySelector("#tStats").onclick = () => showStats(students);
@@ -850,6 +916,39 @@ function gradesKashf(box, st, grades) {
   };
 }
 
+// =====================================================
+//  مشاكل الطلاب: كل خطأ صار عند طالب، مجمّع حسب الطالب، وزر «تم الحل»
+// =====================================================
+async function showProblems() {
+  EB.setPage("مشاكل الطلاب", "teacher", () => EB.showTeacher());
+  app.innerHTML = stateCard("loading", "جارٍ التحميل…");
+  let list;
+  try { list = (await getDocs(collection(db, "problems"))).docs.map(d => ({ id: d.id, ...d.data() })); }
+  catch (e) { app.innerHTML = `<div class="error">تعذّر التحميل: ${esc(e.code)}. تأكد أن قواعد Firebase الجديدة منشورة.</div>`; return; }
+  if (!list.length) { app.innerHTML = stateCard("empty", "ماكو مشاكل هسه. أي خطأ يصير عند طالب يطلع هنا.", "check"); return; }
+  const by = {};
+  list.forEach(p => (by[p.uid] = by[p.uid] || []).push(p));
+  const groups = Object.values(by).sort((a, b) => Math.max(...b.map(p => p.when || 0)) - Math.max(...a.map(p => p.when || 0)));
+  const when = t => t ? new Date(t).toLocaleString("ar-IQ", { day: "numeric", month: "numeric", hour: "numeric", minute: "2-digit" }) : "";
+  const KIND = { student: "كتبها الطالب", shown: "ظهرت للطالب", load: "ملف ما تحمّل", error: "خطأ برمجي", boot: "التطبيق ما اشتغل" };
+  app.innerHTML = `<p class="muted">${list.length} مشكلة عند ${groups.length} ${groups.length === 1 ? "طالب" : "طلاب"}. اضغط «تم الحل» بعد ما تحلها حتى تنشال من القائمة.</p>` +
+    groups.map(g => { g.sort((a, b) => (b.when || 0) - (a.when || 0)); const s = g[0];
+      return `<div class="card" data-uid="${esc(s.uid)}"><div class="title-row"><b>${esc(s.name || "طالب")}</b>
+        <span class="muted">${s.section ? "شعبة " + esc(s.section) + " · " : ""}${esc(s.device || "")}</span></div>
+        ${g.map(p => `<div class="prow" data-id="${p.id}"><div class="pmid">
+          <div class="${p.kind === "student" ? "" : "en"}" style="font-size:13.5px;word-break:break-word">${esc(p.msg)}</div>
+          <div class="muted" style="font-size:12px">${KIND[p.kind] || p.kind} · ${esc(p.where || "")} · ${when(p.when)} · ${esc(p.v || "")}</div></div>
+          <button class="grey" data-done style="width:auto;margin:0;padding:6px 10px;font-size:12.5px">${ic("check")} تم الحل</button></div>`).join("")}
+        ${g.length > 1 ? `<button class="secondary" data-all style="margin-top:8px">حل كل مشاكل ${esc((s.name || "").split(/\s+/)[0])}</button>` : ""}</div>`; }).join("");
+  const del = async ids => { for (const id of ids) await deleteDoc(doc(db, "problems", id)).catch(() => {}); };
+  app.querySelectorAll("[data-done]").forEach(b => b.onclick = async () => {
+    const r = b.closest(".prow"); b.disabled = true; await del([r.dataset.id]); r.remove();
+  });
+  app.querySelectorAll("[data-all]").forEach(b => b.onclick = async () => {
+    const c = b.closest(".card"); b.disabled = true; await del([...c.querySelectorAll(".prow")].map(r => r.dataset.id)); c.remove();
+  });
+}
+
 // تصحيح كتابات الطلاب (مثل Busuu: الطالب يكتب والأستاذ يصحّح)
 let wrFilter = "pending";
 async function showWritings() {
@@ -1035,5 +1134,5 @@ async function uploadUnits(file) {
 
 // كل صفحة للأستاذ تنحفظ بسجل الرجوع والتقدم
 showAnnTeacher = EB.track(showAnnTeacher); showHwTeacher = EB.track(showHwTeacher); showStats = EB.track(showStats);
-showAttendance = EB.track(showAttendance); showGrades = EB.track(showGrades); showWritings = EB.track(showWritings);
+showAttendance = EB.track(showAttendance); showProblems = EB.track(showProblems); showGrades = EB.track(showGrades); showWritings = EB.track(showWritings);
 EB.showTeacher = EB.track(EB.showTeacher);
