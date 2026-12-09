@@ -1032,3 +1032,8 @@ async function uploadUnits(file) {
     msg.innerHTML = `<div class="error">تعذّر الرفع: ${esc(e.message || e.code)}</div>`;
   }
 }
+
+// كل صفحة للأستاذ تنحفظ بسجل الرجوع والتقدم
+showAnnTeacher = EB.track(showAnnTeacher); showHwTeacher = EB.track(showHwTeacher); showStats = EB.track(showStats);
+showAttendance = EB.track(showAttendance); showGrades = EB.track(showGrades); showWritings = EB.track(showWritings);
+EB.showTeacher = EB.track(EB.showTeacher);

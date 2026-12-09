@@ -359,3 +359,7 @@ async function examPdf(models, title, nums, say) {
   }
   await saveFile(pdf.output("blob"), `AJ English - ${title} - ${models.map(m => m.sec).join("")}.pdf`);
 }
+
+// صفحات أدوات الصف بسجل الرجوع والتقدم
+showClassroom = window.EB.track(showClassroom); showPresent = window.EB.track(showPresent);
+showWheel = window.EB.track(showWheel); showBoard = window.EB.track(showBoard); showExamGen = window.EB.track(showExamGen);

@@ -262,14 +262,65 @@ function ring(p, size = 84, stroke = 8) {
 const CHEV = `<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 6-6 6 6 6"/></svg>`;
 function bar(p) { return `<div class="bar"><span style="width:${p}%"></span></div>`; }
 
+// =====================================================
+//  الرجوع والتقدم: سجل للصفحات اللي فتحها المستخدم
+//  زر → يرجع للصفحة السابقة، وزر ← يتقدم، وزر الرجوع بالتلفون يرجع بدل ما يطلّع من التطبيق
+// =====================================================
+const fwd = document.getElementById("fwd");
+let navNext = null, navStack = [], navIdx = -1, navReplay = false, navBack = null;
+// يغلّف دالة صفحة حتى نقدر نعيد فتحها بنفس المعطيات
+function track(fn) {
+  return function (...a) { navNext = { fn, run: () => fn.apply(this, a) }; return fn.apply(this, a); };
+}
+function navRecord() {
+  const e = navNext; navNext = null;
+  if (navReplay) { navReplay = false; return; }
+  if (!e) return;
+  if (navIdx >= 0 && navStack[navIdx].fn === e.fn) { navStack[navIdx] = e; return; } // نفس الصفحة (تبويب/تحديث)
+  navStack = navStack.slice(0, navIdx + 1); navStack.push(e); navIdx = navStack.length - 1;
+  if (navStack.length > 40) { navStack.shift(); navIdx--; }
+}
+function navButtons() {
+  back.style.display = navIdx > 0 || navBack ? "block" : "none";
+  fwd.style.display = navIdx < navStack.length - 1 ? "block" : "none";
+  document.querySelector("header").classList.toggle("navon", back.style.display === "block" || fwd.style.display === "block");
+}
+function closeOverlay() {   // يغلق أي نافذة فوق الصفحة (تكبير صورة، لوح القراءة، شريط النتيجة)
+  const o = document.querySelector(".notes-zoom, #reader, .modal-bg, .zoom-view");
+  if (o) { o.remove(); stopSpeak(); return true; }
+  return false;
+}
+function goBack() {
+  if (closeOverlay()) return true;
+  if (navIdx > 0) { navIdx--; navReplay = true; navStack[navIdx].run(); return true; }
+  if (navBack) { navBack(); return true; }
+  return false;
+}
+function goForward() {
+  if (navIdx < navStack.length - 1) { navIdx++; navReplay = true; navStack[navIdx].run(); }
+}
+back.onclick = () => goBack();
+fwd.onclick = () => goForward();
+// زر الرجوع بالتلفون: نحتفظ بخطوة إضافية بالسجل، وكل ضغطة ترجع داخل التطبيق
+try {
+  history.replaceState({ aj: 0 }, "");
+  history.pushState({ aj: 1 }, "");
+  window.addEventListener("popstate", () => {
+    if (goBack()) history.pushState({ aj: 1 }, "");   // بقينا بالتطبيق
+    // بالصفحة الرئيسية: ما نرجّع الخطوة، فالضغطة الجاية تطلّع من التطبيق
+  });
+} catch (e) {}
+
 // إعداد رأس الصفحة وتمييز زر الشريط السفلي
 function setPage(text, navPage, backTo) {
   stopSpeak(); // يتوقف الصوت عند الانتقال لصفحة ثانية
   updateChips(!!navPage && navPage !== "teacher");
   closeReader();
   title.textContent = text;
-  back.style.display = backTo ? "block" : "none";
-  back.onclick = backTo;
+  navBack = backTo || null;
+  navRecord();
+  if (navIdx <= 0 && !backTo) { try { if (history.state && history.state.aj !== 1) history.pushState({ aj: 1 }, ""); } catch (e) {} }
+  navButtons();
   document.querySelectorAll("nav button").forEach(b =>
     b.classList.toggle("active", b.dataset.page === navPage));
   window.scrollTo(0, 0);
@@ -754,10 +805,52 @@ function zoomNote(src) {
   if (!src) return;
   const z = document.createElement("div");
   z.className = "notes-zoom";
-  z.innerHTML = `<button class="x" aria-label="إغلاق">✕</button><img src="${src}" alt="">`;
+  z.innerHTML = `<button class="x" aria-label="إغلاق">✕</button><div class="zs"><img src="${src}" alt=""></div>`;
   z.querySelector(".x").onclick = () => z.remove();
   document.body.appendChild(z);
+  pinchZoom(z, z.querySelector(".zs"));
 }
+
+// تكبير بإصبعين + ضغطتين: يغيّر عرض العنصر داخل صندوق يتمرّر، ويحافظ على النقطة اللي تكبّر عليها
+function pinchZoom(box, el, min = 100, max = 400) {
+  let w = 100, d0 = 0, w0 = 100, lastTap = 0;
+  box.style.touchAction = "pan-x pan-y";
+  const dist = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+  function set(nw, cx, cy) {
+    nw = Math.max(min, Math.min(max, nw));
+    const r = box.getBoundingClientRect();
+    cx = cx ?? r.left + r.width / 2; cy = cy ?? r.top + r.height / 2;
+    const fx = (box.scrollLeft + cx - r.left) / (box.scrollWidth || 1), fy = (box.scrollTop + cy - r.top) / (box.scrollHeight || 1);
+    w = nw; el.style.width = w + "%";
+    box.scrollLeft = fx * box.scrollWidth - (cx - r.left);
+    box.scrollTop = fy * box.scrollHeight - (cy - r.top);
+  }
+  box.addEventListener("touchstart", e => {
+    if (e.touches.length === 2) { d0 = dist(e.touches); w0 = w; }
+    else if (e.touches.length === 1) {
+      const now = Date.now();
+      if (now - lastTap < 300) { set(w > 100 ? 100 : 220, e.touches[0].clientX, e.touches[0].clientY); lastTap = 0; }
+      else lastTap = now;
+    }
+  }, { passive: true });
+  box.addEventListener("touchmove", e => {
+    if (e.touches.length !== 2 || !d0) return;
+    e.preventDefault();
+    const t = e.touches;
+    set(w0 * dist(t) / d0, (t[0].clientX + t[1].clientX) / 2, (t[0].clientY + t[1].clientY) / 2);
+  }, { passive: false });
+  box.addEventListener("touchend", e => { if (e.touches.length < 2) d0 = 0; });
+  // بالكمبيوتر: Ctrl + عجلة الماوس
+  box.addEventListener("wheel", e => { if (e.ctrlKey) { e.preventDefault(); set(w * (e.deltaY < 0 ? 1.15 : 0.87), e.clientX, e.clientY); } }, { passive: false });
+  return { get: () => w, set: v => set(v) };
+}
+
+// حجم الخط بكل التطبيق (زر Aa بالأعلى): عادي ← كبير ← أكبر
+const FONT_STEPS = [100, 115, 130];
+function applyFont(i) { document.documentElement.style.fontSize = FONT_STEPS[i] + "%"; document.body.style.zoom = ""; }
+{ let fi = +(localStorage.getItem("fontStep") || 0) || 0; applyFont(fi);
+  const fb = document.getElementById("fontBtn");
+  if (fb) fb.onclick = () => { fi = (fi + 1) % FONT_STEPS.length; try { localStorage.setItem("fontStep", fi); } catch (e) {} applyFont(fi); }; }
 
 // الاختبار: الطالب يختار اختبار درس واحد أو اختبار الوحدة كاملة
 // كل سؤال فيه lesson = رقم الدرس (الأسئلة بدون رقم تظهر في اختبار الوحدة فقط)
@@ -1291,15 +1384,15 @@ async function showBook(u, content) {
   if (!total) { content.innerHTML = stateCard("empty", "صفحات هذه الوحدة لم تُرفع بعد.", "pages"); return; }
   let n = Math.min(bookPos[u.number] || (lastPlace.unit === u.number && lastPlace.page) || 1, total), zoom = false;
   content.innerHTML = `
-    <div class="book-bar">
-      <button class="secondary" id="bPrev">${ic("prev")}</button>
+    <div class="book-bar" dir="ltr">
+      <button class="secondary" id="bPrev" aria-label="الصفحة السابقة">${ic("next")}</button>
       <span class="book-count en"><b id="bN">1</b> / ${total}</span>
-      <button class="secondary" id="bNext">${ic("next")}</button>
-      <button class="secondary" id="bZoom">${ic("zoom")}</button>
+      <button class="secondary" id="bNext" aria-label="الصفحة التالية">${ic("prev")}</button>
+      <button class="secondary" id="bZoom" aria-label="تكبير">${ic("zoom")}</button>
     </div>
     <div class="book-page" id="bBox"><div class="book-loading muted">جارٍ تحميل الصفحة…</div>
       <div class="book-sheet" id="bSheet"><img id="bImg" alt=""><div class="hots" id="bHots"></div></div></div>
-    <div class="muted center" style="margin-top:8px">${ic("volume")} اضغط على أي فقرة لتسمعها · اسحب الصفحة للتقليب</div>`;
+    <div class="muted center" style="margin-top:8px">${ic("volume")} اضغط على أي فقرة لتسمعها · اسحب الصفحة للتقليب · كبّر بإصبعين أو اضغط مرتين</div>`;
   const img = content.querySelector("#bImg"), box = content.querySelector("#bBox"), hots = content.querySelector("#bHots");
   async function go(k) {
     n = Math.max(1, Math.min(total, k)); bookPos[u.number] = n; rememberPlace(u.number, "book", n);
@@ -1330,16 +1423,23 @@ async function showBook(u, content) {
       if (n < total) EB.loadBookPage(u.number, n + 1).catch(() => {});   // تجهيز الصفحة التالية
     } catch (e) { box.querySelector(".book-loading").textContent = "تعذّر تحميل الصفحة."; }
   }
-  // في الكتاب العربي: السهم الأيمن = السابقة، والأيسر = التالية
-  content.querySelector("#bPrev").onclick = () => go(n - 1);
-  content.querySelector("#bNext").onclick = () => go(n + 1);
-  content.querySelector("#bZoom").onclick = () => { zoom = !zoom; box.classList.toggle("zoom", zoom); };
-  let sx = null, sy = null;
-  box.addEventListener("touchstart", e => { if (e.touches.length === 1) { sx = e.touches[0].clientX; sy = e.touches[0].clientY; } }, { passive: true });
+  // كتاب إنكليزي: السهم الأيسر = السابقة، والأيمن = التالية
+  const sheet = content.querySelector("#bSheet");
+  const pz = pinchZoom(box, sheet);
+  const turn = k => { pz.set(100); go(k); };
+  content.querySelector("#bPrev").onclick = () => turn(n - 1);
+  content.querySelector("#bNext").onclick = () => turn(n + 1);
+  content.querySelector("#bZoom").onclick = () => pz.set(pz.get() < 150 ? 160 : pz.get() < 240 ? 250 : 100);
+  // سحب الصفحة للتقليب (بإصبع واحد وبدون تكبير فقط)
+  let sx = null, sy = null, multi = false;
+  box.addEventListener("touchstart", e => {
+    if (e.touches.length > 1) { multi = true; sx = null; return; }
+    multi = false; sx = e.touches[0].clientX; sy = e.touches[0].clientY;
+  }, { passive: true });
   box.addEventListener("touchend", e => {
-    if (sx === null || zoom) return;
+    if (sx === null || multi || pz.get() > 100 || e.touches.length) return;
     const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy; sx = null;
-    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) go(dx < 0 ? n + 1 : n - 1);
+    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) turn(dx < 0 ? n + 1 : n - 1);
   }, { passive: true });
   go(n);
 }
@@ -1538,7 +1638,11 @@ document.querySelectorAll("nav button").forEach(b => b.onclick = () => PAGES[b.d
 
 // ---------- ما يحتاجه auth.js من هذا الملف ----------
 // التطبيق لا يبدأ هنا؛ يبدأ من auth.js بعد تسجيل الدخول والموافقة
+// كل صفحة تنحفظ بسجل الرجوع والتقدم
+showHome = track(showHome); showUnit = track(showUnit); showReview = track(showReview);
+showProgress = track(showProgress); startExam = track(startExam); runTest = track(runTest);
 const EB = window.EB = {
+  track,
   saveFile, htmlPdf,
   setPage, bar, pct, showHome,
   setUnits(list) { UNITS = list; },
