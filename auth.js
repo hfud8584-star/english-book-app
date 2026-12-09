@@ -296,24 +296,31 @@ EB.submitResult = async r => {
 EB.loadActivity = async n => {
   const ref = doc(db, "activity", "unit-" + n);
   const parse = d => d.exists() ? JSON.parse(d.data().data) : null;
+  // المحفوظ بالجهاز أولاً (فوري)، والتحديث من السيرفر بالخلفية
+  try {
+    const c = await getDocFromCache(ref);
+    if (c.exists()) { getDocFromServer(ref).catch(() => {}); return parse(c); }
+  } catch (e) {}
   try { return parse(await getDocFromServer(ref)); }
-  catch (e) {
-    try { const c = await getDocFromCache(ref); if (c.exists()) return parse(c); } catch (e2) {}
-    return { error: e.code === "permission-denied" ? "denied" : "offline" };
-  }
+  catch (e) { return { error: e.code === "permission-denied" ? "denied" : "offline" }; }
 };
 
 // الوحدات محفوظة في Firebase: مجموعة content، مستند لكل وحدة
 async function loadUnits() {
-  try {
+  const fetchNow = async () => {
     const snap = await getDocs(collection(db, "content"));
-    const units = snap.docs.map(d => JSON.parse(d.data().data))
-                           .sort((a, b) => a.number - b.number);
+    const units = snap.docs.map(d => JSON.parse(d.data().data)).sort((a, b) => a.number - b.number);
     if (units.length) localStorage.setItem(CACHE_KEY, JSON.stringify(units));
     return units;
-  } catch (e) {
-    return JSON.parse(localStorage.getItem(CACHE_KEY) || "[]");
+  };
+  // إذا عندنا نسخة محفوظة نفتح بيها فوراً، ونحدّثها بالخلفية
+  let cached = [];
+  try { cached = JSON.parse(localStorage.getItem(CACHE_KEY) || "[]"); } catch (e) {}
+  if (cached.length) {
+    fetchNow().then(u => { if (u.length) EB.setUnits(u); }).catch(() => {});
+    return cached;
   }
+  try { return await fetchNow(); } catch (e) { return []; }
 }
 
 // =====================================================
