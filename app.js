@@ -107,7 +107,7 @@ window.stateCard = stateCard;
 //  سجل المشاكل: كل خطأ يصير عند الطالب ينحفظ ويوصل للأستاذ (صفحة «المشاكل»)
 //  إذا الطالب بعده ما داخل، ينحفظ بالجهاز ويوصل أول ما يدخل
 // =====================================================
-const APP_V = "v37";
+const APP_V = "v38";
 const probSeen = new Set();
 function report(msg, kind = "error") {
   msg = String(msg || "").replace(/\s+/g, " ").trim().slice(0, 500);
@@ -567,7 +567,7 @@ function esc(s) { return String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;"
 //  صفحة الوحدة مع التبويبات
 // =====================================================
 const TABS = [
-  ["book", "الكتاب", "pages"], ["activity", "النشاط", "pencil"], ["wizari", "وزاري", "exam"], ["reading", "قراءة", "book"], ["explain", "شرح", "teach"], ["words", "كلمات", "words"],
+  ["guide", "كيف أدرس", "target"], ["book", "الكتاب", "pages"], ["practice", "تدريب", "check"], ["activity", "النشاط", "pencil"], ["wizari", "وزاري", "exam"], ["reading", "قراءة", "book"], ["explain", "شرح", "teach"], ["words", "كلمات", "words"],
   ["video", "فيديو", "video"], ["quiz", "اختبار", "quiz"], ["summary", "ملخص", "notes"]
 ];
 
@@ -590,6 +590,8 @@ function showUnit(u, tab) {
   fab.onclick = () => openAssistant(u);
   app.appendChild(fab);
   if (tab === "book")    showBook(u, content);
+  if (tab === "practice") showPractice(u, content);
+  if (tab === "guide")   showGuide(u, content);
   if (tab === "activity") showActivity(u, content);
   if (tab === "wizari") showWizari(u, content);
   if (tab === "reading") showReading(u, content);
@@ -598,6 +600,118 @@ function showUnit(u, tab) {
   if (tab === "video")   showVideo(u, content);
   if (tab === "quiz")    chooseQuiz(u, content);
   if (tab === "summary") showSummary(u, content);
+}
+
+// =====================================================
+//  تدريب الوحدة (إسقاطات · مرادفات · إملاء · توصيل) و«كيف أدرس الوحدة»
+//  المحتوى بملف practice/u<رقم>.json على الموقع
+// =====================================================
+const practiceCache = {};
+async function loadPractice(n) {
+  if (practiceCache[n]) return practiceCache[n];
+  const r = await fetch(`practice/u${n}.json?v=${APP_V}`);
+  if (!r.ok) throw new Error(r.status === 404 ? "none" : "net");
+  return (practiceCache[n] = await r.json());
+}
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const norm = t => String(t || "").toLowerCase().replace(/[’']/g, "'").replace(/\s+/g, " ").trim();
+let practiceKind = "fill";
+async function showPractice(u, content) {
+  content.innerHTML = stateCard("loading", "جارٍ التحميل…");
+  let P;
+  try { P = await loadPractice(u.number); }
+  catch (e) { content.innerHTML = e.message === "none" ? stateCard("empty", "تدريب هذه الوحدة راح يتضاف قريباً.", "pencil") : stateCard("error", "تعذّر تحميل التدريب. تأكد من الإنترنت."); return; }
+  const KINDS = [["fill", "إسقاطات"], ["syn", "مرادفات"], ["spell", "إملاء"], ["match", "توصيل"]].filter(k => (P[k[0]] || []).length);
+  if (!KINDS.some(k => k[0] === practiceKind)) practiceKind = KINDS[0][0];
+  content.innerHTML = `<div class="ptabs">${KINDS.map(([k, l]) => `<button data-k="${k}" class="${k === practiceKind ? "active" : ""}">${l}</button>`).join("")}</div><div id="pBox"></div>`;
+  content.querySelectorAll(".ptabs button").forEach(b => b.onclick = () => { practiceKind = b.dataset.k; showPractice(u, content); });
+  const box = content.querySelector("#pBox");
+  ({ fill: pFill, syn: pSyn, spell: pSpell, match: pMatch })[practiceKind](P, box);
+}
+function scoreLine(box, ok, total) {
+  let el = box.querySelector(".pscore");
+  if (!el) { el = document.createElement("div"); el.className = "pscore"; box.prepend(el); }
+  el.innerHTML = `${ic("check")} <b class="en">${ok} / ${total}</b> ${ok === total ? "ممتاز!" : "صحّح الأحمر وحاول مرة ثانية"}`;
+  if (ok === total) addXP(5);
+}
+function pFill(P, box) {
+  box.innerHTML = `<p class="muted">اختر الكلمة المناسبة من الصندوق لكل فراغ، وبعدين اضغط «تحقق».</p>` + P.fill.map((set, si) => `
+    <div class="card pset" data-s="${si}"><b>${set.title}</b>
+      <div class="box en pbox">${set.box.join(" · ")}</div>
+      ${set.items.map((it, ii) => {
+        let k = 0;
+        const q = esc(it.q).replace(/___/g, () => `<select class="pfill en" data-i="${ii}" data-b="${k++}"><option value=""></option>${set.box.map(w => `<option>${esc(w)}</option>`).join("")}</select>`);
+        return `<div class="pq"><div class="en"><b>${ii + 1}.</b> ${q}</div><div class="ar pans" hidden>${esc(it.ar || "")}</div></div>`; }).join("")}
+      <button class="primary" data-check>تحقق</button></div>`).join("");
+  box.querySelectorAll("[data-check]").forEach(b => b.onclick = () => {
+    const c = b.closest(".pset"), set = P.fill[+c.dataset.s]; let ok = 0, tot = 0;
+    c.querySelectorAll("select.pfill").forEach(sel => {
+      const right = set.items[+sel.dataset.i].a[+sel.dataset.b]; tot++;
+      const good = norm(sel.value) === norm(right); if (good) ok++;
+      sel.classList.toggle("good", good); sel.classList.toggle("bad", !good);
+      if (!good) sel.title = right;
+    });
+    c.querySelectorAll(".pans").forEach(a => a.hidden = false);
+    c.querySelectorAll(".pq").forEach((q, i) => { const sels = q.querySelectorAll("select"); const it = set.items[i];
+      let r = q.querySelector(".pright"); if (!r) { r = document.createElement("div"); r.className = "pright en"; q.appendChild(r); }
+      r.textContent = [...sels].every(x => x.classList.contains("good")) ? "" : "✔ " + it.a.join(" / "); });
+    scoreLine(c, ok, tot);
+  });
+}
+function pSyn(P, box) {
+  const all = P.syn.map(s => s.a);
+  const items = shuffle(P.syn).slice(0, 12);
+  box.innerHTML = `<p class="muted">اختر المرادف (الكلمة اللي بنفس المعنى). كل مرة تفتح التبويب تطلع كلمات بترتيب جديد.</p><div class="card" id="synC">` + items.map((s, i) => {
+    const opts = shuffle([s.a, ...shuffle(all.filter(x => x !== s.a)).slice(0, 3)]);
+    return `<div class="pq" data-i="${i}"><div class="en"><b>${i + 1}. ${esc(s.w)}</b> <span class="muted">= ?</span></div>
+      <div class="popts">${opts.map(o => `<button class="secondary en" data-o="${esc(o)}">${esc(o)}</button>`).join("")}</div>
+      <div class="ar pans" hidden>${esc(s.w)} = ${esc(s.a)} · ${esc(s.ar || "")}</div></div>`; }).join("") + `</div>`;
+  let ok = 0, done = 0;
+  box.querySelectorAll(".pq").forEach(q => q.querySelectorAll("button").forEach(b => b.onclick = () => {
+    if (q.dataset.done) return; q.dataset.done = 1; done++;
+    const s = items[+q.dataset.i], good = b.dataset.o === s.a; if (good) ok++;
+    b.classList.add(good ? "good" : "bad");
+    if (!good) q.querySelectorAll("button").forEach(x => { if (x.dataset.o === s.a) x.classList.add("good"); });
+    q.querySelector(".pans").hidden = false;
+    if (done === items.length) scoreLine(box.querySelector("#synC"), ok, items.length);
+  }));
+}
+function pSpell(P, box) {
+  box.innerHTML = `<p class="muted">اكتب الكلمة كاملة بالإنكليزي، وبعدين اضغط «تحقق».</p><div class="card pset">` + P.spell.map((s, i) => `
+    <div class="pq"><div class="en"><b>${i + 1}.</b> ${esc(s.q)}</div>
+      <input class="field en pin" data-i="${i}" dir="ltr" autocapitalize="none" autocomplete="off" spellcheck="false"><div class="pright en"></div></div>`).join("") +
+    `<button class="primary" data-check>تحقق</button></div>`;
+  box.querySelector("[data-check]").onclick = () => {
+    let ok = 0;
+    box.querySelectorAll(".pin").forEach(inp => { const s = P.spell[+inp.dataset.i], good = norm(inp.value) === norm(s.a); if (good) ok++;
+      inp.classList.toggle("good", good); inp.classList.toggle("bad", !good);
+      inp.nextElementSibling.textContent = good ? "" : "✔ " + s.a; });
+    scoreLine(box.querySelector(".pset"), ok, P.spell.length);
+  };
+}
+function pMatch(P, box) {
+  box.innerHTML = `<p class="muted">لكل جملة أو كلمة، اختر اللي يناسبها من القائمة، وبعدين اضغط «تحقق».</p>` + P.match.map((m, si) => {
+    const rights = shuffle(m.pairs.map(p => p[1]));
+    return `<div class="card pset" data-s="${si}"><b>${m.title}</b>
+      ${m.pairs.map((p, i) => `<div class="pq pm"><div class="${/[a-z]/i.test(p[0]) ? "en" : ""}"><b>${i + 1}.</b> ${esc(p[0])}</div>
+        <select class="pfill" data-i="${i}"><option value="">— اختر —</option>${rights.map(r => `<option>${esc(r)}</option>`).join("")}</select></div>`).join("")}
+      <button class="primary" data-check>تحقق</button></div>`; }).join("");
+  box.querySelectorAll("[data-check]").forEach(b => b.onclick = () => {
+    const c = b.closest(".pset"), m = P.match[+c.dataset.s]; let ok = 0;
+    c.querySelectorAll("select").forEach(sel => { const right = m.pairs[+sel.dataset.i][1], good = sel.value === right; if (good) ok++;
+      sel.classList.toggle("good", good); sel.classList.toggle("bad", !good);
+      let r = sel.nextElementSibling; if (!r || !r.classList.contains("pright")) { r = document.createElement("div"); r.className = "pright"; sel.after(r); }
+      r.textContent = good ? "" : "✔ " + right; });
+    scoreLine(c, ok, m.pairs.length);
+  });
+}
+async function showGuide(u, content) {
+  content.innerHTML = stateCard("loading", "جارٍ التحميل…");
+  let P;
+  try { P = await loadPractice(u.number); }
+  catch (e) { content.innerHTML = e.message === "none" ? stateCard("empty", "دليل دراسة هذه الوحدة راح يتضاف قريباً.", "target") : stateCard("error", "تعذّر تحميل الدليل. تأكد من الإنترنت."); return; }
+  content.innerHTML = `<p class="muted">دليل خطوة بخطوة: شنو تدرس بالوحدة، وكيف تجاوب على كل سؤال بالامتحان.</p>` +
+    (P.guide || []).map((g, i) => `<details class="card nnote" ${i === 0 ? "open" : ""}><summary><b>${esc(g.t)}</b></summary><div class="ntext">${g.h}</div></details>`).join("");
 }
 
 // الشرح: لكل درس بطاقة تُفتح عند الضغط عليها
