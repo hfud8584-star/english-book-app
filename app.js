@@ -107,7 +107,7 @@ window.stateCard = stateCard;
 //  سجل المشاكل: كل خطأ يصير عند الطالب ينحفظ ويوصل للأستاذ (صفحة «المشاكل»)
 //  إذا الطالب بعده ما داخل، ينحفظ بالجهاز ويوصل أول ما يدخل
 // =====================================================
-const APP_V = "v38";
+const APP_V = "v40";
 const probSeen = new Set();
 function report(msg, kind = "error") {
   msg = String(msg || "").replace(/\s+/g, " ").trim().slice(0, 500);
@@ -621,12 +621,17 @@ async function showPractice(u, content) {
   let P;
   try { P = await loadPractice(u.number); }
   catch (e) { content.innerHTML = e.message === "none" ? stateCard("empty", "تدريب هذه الوحدة راح يتضاف قريباً.", "pencil") : stateCard("error", "تعذّر تحميل التدريب. تأكد من الإنترنت."); return; }
-  const KINDS = [["fill", "إسقاطات"], ["syn", "مرادفات"], ["spell", "إملاء"], ["match", "توصيل"]].filter(k => (P[k[0]] || []).length);
+  const DOC = { fill: "fill", syn: "vocab", spell: "fill", match: "match" };
+  const docOf = k => P.docs && P.docs[DOC[k]];
+  const KINDS = [["fill", "إسقاطات"], ["syn", "مرادفات"], ["spell", "إملاء"], ["match", "توصيل"]].filter(k => (P[k[0]] || []).length || docOf(k[0]));
   if (!KINDS.some(k => k[0] === practiceKind)) practiceKind = KINDS[0][0];
   content.innerHTML = `<div class="ptabs">${KINDS.map(([k, l]) => `<button data-k="${k}" class="${k === practiceKind ? "active" : ""}">${l}</button>`).join("")}</div><div id="pBox"></div>`;
   content.querySelectorAll(".ptabs button").forEach(b => b.onclick = () => { practiceKind = b.dataset.k; showPractice(u, content); });
   const box = content.querySelector("#pBox");
-  ({ fill: pFill, syn: pSyn, spell: pSpell, match: pMatch })[practiceKind](P, box);
+  const d = docOf(practiceKind);
+  if ((P[practiceKind] || []).length) ({ fill: pFill, syn: pSyn, spell: pSpell, match: pMatch })[practiceKind](P, box);
+  else box.innerHTML = "";
+  if (d) box.insertAdjacentHTML("afterbegin", docCard(d, !(P[practiceKind] || []).length));
 }
 function scoreLine(box, ok, total) {
   let el = box.querySelector(".pscore");
@@ -705,13 +710,26 @@ function pMatch(P, box) {
     scoreLine(c, ok, m.pairs.length);
   });
 }
+// بطاقة شرح مفصل (من ملفات الأستاذ) تنفتح عند الضغط
+function docCard(d, open) {
+  return `<details class="card nnote" ${open ? "open" : ""}><summary><b>📘 ${esc(d.t)}</b> <span class="muted">· شرح الأستاذ أحمد العلي</span></summary><div class="ntext">${d.h}</div></details>`;
+}
 async function showGuide(u, content) {
   content.innerHTML = stateCard("loading", "جارٍ التحميل…");
   let P;
   try { P = await loadPractice(u.number); }
   catch (e) { content.innerHTML = e.message === "none" ? stateCard("empty", "دليل دراسة هذه الوحدة راح يتضاف قريباً.", "target") : stateCard("error", "تعذّر تحميل الدليل. تأكد من الإنترنت."); return; }
+  const D = P.docs || {}, G = P.guide || [];
+  const map = G.filter(g => /خريطة/.test(g.t)), rest = G.filter(g => !/خريطة/.test(g.t));
+  const card = (g, open) => `<details class="card nnote" ${open ? "open" : ""}><summary><b>${esc(g.t)}</b></summary><div class="ntext">${g.h}</div></details>`;
   content.innerHTML = `<p class="muted">دليل خطوة بخطوة: شنو تدرس بالوحدة، وكيف تجاوب على كل سؤال بالامتحان.</p>` +
-    (P.guide || []).map((g, i) => `<details class="card nnote" ${i === 0 ? "open" : ""}><summary><b>${esc(g.t)}</b></summary><div class="ntext">${g.h}</div></details>`).join("");
+    map.map(g => card(g, true)).join("") +
+    ["passages", "writing", "unseen"].filter(k => D[k]).map(k => docCard(D[k])).join("") +
+    rest.map(g => card(g)).join("") +
+    ((D.grammar || []).length ? `<button class="card unit" id="gToExplain" style="font:inherit;color:inherit"><span class="num">${ic("teach", 24)}</span>
+      <span class="info"><b>سؤال القواعد</b><div class="muted">شرح القواعد المفصل (${D.grammar.length} مواضيع) بتبويب «شرح»</div></span></button>` : "");
+  const gb = content.querySelector("#gToExplain"); if (gb) gb.onclick = () => showUnit(u, "explain");
+  if (!content.innerHTML.includes("<details")) content.innerHTML = stateCard("empty", "دليل دراسة هذه الوحدة راح يتضاف قريباً.", "target");
 }
 
 // الشرح: لكل درس بطاقة تُفتح عند الضغط عليها
@@ -726,11 +744,16 @@ async function showExplain(u, content) {
   own.forEach(o => { if (!parts.some(p => !p.src && p.key === String(o.lesson))) parts.push({ key: String(o.lesson), label: "الدرس " + o.lesson, title: o.title, own: o, pages: [], html: "" }); });
   const rank = p => (p.key === "rev" ? 1000 : p.key === "lit" ? 1001 : +p.key) + (p.src ? 0.5 : 0);
   parts.sort((a, b) => rank(a) - rank(b));
-  if (!parts.length) {
+  // إذا موجودة ملزمة AJ للوحدة، نعرضها وحدها ونخفي الشرح القديم (البيانات ما تنمسح)
+  if (parts.some(p => p.src === "aj")) parts.splice(0, parts.length, ...parts.filter(p => p.src === "aj"));
+  let gram = [];
+  try { gram = ((await loadPractice(u.number)).docs || {}).grammar || []; } catch (e) {}
+  if (!parts.length && !gram.length) {
     content.innerHTML = stateCard("empty", "شرح هذه الوحدة سيُضاف قريباً", "teach");
     return;
   }
-  content.innerHTML = "";
+  content.innerHTML = gram.length ? `<div class="sect-h"><h2>شرح القواعد المفصل</h2></div>` + gram.map(g => docCard(g)).join("") +
+    (parts.length ? `<div class="sect-h"><h2>ملزمة AJ</h2></div>` : "") : "";
   parts.forEach((part, k) => {
     const card = document.createElement("div");
     card.className = "card";
