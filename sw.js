@@ -3,7 +3,7 @@
 //  مهم: كلما عدّلت ملفات التطبيق غيّر رقم النسخة (v3 → v4) ليصل التحديث للطلاب
 //  (محتوى الكتاب لا يحتاج ذلك؛ يأتي من Firebase)
 // =====================================================
-const VERSION = "english-book-v34";
+const VERSION = "english-book-v35";
 const FILES = ["./", "index.html", "sullam.html", "app.js", "auth.js", "ai.js", "classroom.js", "firebase-config.js",
                "manifest.json", "icon-192.png", "icon-512.png"];
 
@@ -25,14 +25,11 @@ self.addEventListener("fetch", e => {
   const ours = url.origin === location.origin || url.hostname === "www.gstatic.com" ||
                url.hostname === "fonts.googleapis.com" || url.hostname === "fonts.gstatic.com";
   if (e.request.method !== "GET" || !ours) return;
-  // جرّب الإنترنت أولاً (لأحدث نسخة)، وإذا لم يتوفر استعمل النسخة المحفوظة
-  e.respondWith(
-    fetch(e.request)
-      .then(res => {
-        const copy = res.clone();
-        caches.open(VERSION).then(c => c.put(e.request, copy));
-        return res;
-      })
-      .catch(() => caches.match(e.request))
-  );
+  // من المحفوظ أولاً (فتح فوري)، ونحدّث النسخة المحفوظة بالخلفية للمرة الجاية
+  e.respondWith(caches.open(VERSION).then(async c => {
+    const hit = await c.match(e.request);
+    const net = fetch(e.request).then(res => { if (res.ok) c.put(e.request, res.clone()); return res; });
+    if (hit) { net.catch(() => {}); return hit; }
+    return net.catch(() => caches.match(e.request));
+  }))
 });
