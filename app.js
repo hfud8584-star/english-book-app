@@ -561,6 +561,30 @@ function runTest({ title, questions, kind, hwId, minutes, back }) {
   }, 1000);
   draw();
 }
+// ينظّف نص الملزمة: رموز الصور (base64) اللي طلعت كحروف تتحوّل لصورة إذا كانت كاملة، أو تنشال
+function cleanNoteHtml(html) {
+  if (!html || !/[A-Za-z0-9+\/]{60,}/.test(html)) return html || "";
+  const t = document.createElement("template");
+  t.innerHTML = html;
+  const walker = document.createTreeWalker(t.content, NodeFilter.SHOW_TEXT);
+  const bad = [];
+  for (let n; (n = walker.nextNode());) {
+    const s = n.nodeValue.replace(/\s+/g, "");
+    if (s.length >= 60 && /^(data:image\/[a-z+]+;base64,)?[A-Za-z0-9+\/=]+$/.test(s) && /\d/.test(s)) bad.push([n, s]);
+  }
+  bad.forEach(([n, s]) => {
+    if (/^data:image\//.test(s) && s.length > 1000) {
+      const img = document.createElement("img");
+      img.src = s; img.alt = ""; img.style.maxWidth = "100%";
+      n.replaceWith(img);
+    } else n.remove();
+  });
+  // نشيل الخانات والصفوف والجداول اللي فرغت بعد التنظيف
+  t.content.querySelectorAll("td,th,p,div,span,li").forEach(el => { if (!el.textContent.trim() && !el.querySelector("img,svg,canvas,video,audio,input,br")) el.remove(); });
+  t.content.querySelectorAll("tr").forEach(el => { if (!el.textContent.trim() && !el.querySelector("img,svg")) el.remove(); });
+  t.content.querySelectorAll("table").forEach(el => { if (!el.querySelector("tr")) el.remove(); });
+  return t.innerHTML;
+}
 function esc(s) { return String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
 
 // =====================================================
@@ -712,7 +736,7 @@ function pMatch(P, box) {
 }
 // بطاقة شرح مفصل (من ملفات الأستاذ) تنفتح عند الضغط
 function docCard(d, open) {
-  return `<details class="card nnote" ${open ? "open" : ""}><summary><b>📘 ${esc(d.t)}</b> <span class="muted">· شرح الأستاذ أحمد العلي</span></summary><div class="ntext">${d.h}</div></details>`;
+  return `<details class="card nnote" ${open ? "open" : ""}><summary><b>📘 ${esc(d.t)}</b> <span class="muted">· شرح الأستاذ أحمد العلي</span></summary><div class="ntext">${cleanNoteHtml(d.h)}</div></details>`;
 }
 async function showGuide(u, content) {
   content.innerHTML = stateCard("loading", "جارٍ التحميل…");
@@ -721,7 +745,7 @@ async function showGuide(u, content) {
   catch (e) { content.innerHTML = e.message === "none" ? stateCard("empty", "دليل دراسة هذه الوحدة راح يتضاف قريباً.", "target") : stateCard("error", "تعذّر تحميل الدليل. تأكد من الإنترنت."); return; }
   const D = P.docs || {}, G = P.guide || [];
   const map = G.filter(g => /خريطة/.test(g.t)), rest = G.filter(g => !/خريطة/.test(g.t));
-  const card = (g, open) => `<details class="card nnote" ${open ? "open" : ""}><summary><b>${esc(g.t)}</b></summary><div class="ntext">${g.h}</div></details>`;
+  const card = (g, open) => `<details class="card nnote" ${open ? "open" : ""}><summary><b>${esc(g.t)}</b></summary><div class="ntext">${cleanNoteHtml(g.h)}</div></details>`;
   content.innerHTML = `<p class="muted">دليل خطوة بخطوة: شنو تدرس بالوحدة، وكيف تجاوب على كل سؤال بالامتحان.</p>` +
     map.map(g => card(g, true)).join("") +
     ["passages", "writing", "unseen"].filter(k => D[k]).map(k => docCard(D[k])).join("") +
@@ -765,7 +789,7 @@ async function showExplain(u, content) {
       </button>
       <div class="explain-body" style="margin-top:10px;line-height:1.9;display:none">
         ${part.own ? part.own.html : ""}${part.html || ""}
-        ${part.text ? `<div class="ntext">${part.text}</div>` : ""}
+        ${part.text ? `<div class="ntext">${cleanNoteHtml(part.text)}</div>` : ""}
         ${EB.me && EB.me.teacher && (part.html || part.text || pages.length) ? `<div class="pdf-bar" style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0">
           <button class="primary pdf-share">${ic("pages")} PDF ومشاركة</button>
           <button class="secondary pdf-save">تنزيل PDF</button><span class="muted pdf-msg" style="align-self:center"></span></div>` : ""}
@@ -841,7 +865,7 @@ async function makeLessonPdf(u, part, share, say) {
     box.dir = "rtl";
     box.style.cssText = "position:fixed;left:-10000px;top:0;width:760px;background:#fff;color:#2d2a26;padding:28px;font-family:inherit;line-height:1.9";
     box.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #c9a24a;padding-bottom:10px;margin-bottom:14px">
-        <b style="font-size:20px;color:#8a6414">${esc(PDF_BRAND)}</b><span class="en" style="color:#7a7468;font-size:14px">${esc(title)}</span></div>${own}${part.html || ""}${part.text ? `<div class="ntext">${part.text}</div>` : ""}`;
+        <b style="font-size:20px;color:#8a6414">${esc(PDF_BRAND)}</b><span class="en" style="color:#7a7468;font-size:14px">${esc(title)}</span></div>${own}${part.html || ""}${part.text ? `<div class="ntext">${cleanNoteHtml(part.text)}</div>` : ""}`;
     box.querySelectorAll("details").forEach(d => d.open = true);
     document.body.appendChild(box);
     try {
