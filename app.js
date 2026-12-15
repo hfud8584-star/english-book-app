@@ -107,7 +107,7 @@ window.stateCard = stateCard;
 //  سجل المشاكل: كل خطأ يصير عند الطالب ينحفظ ويوصل للأستاذ (صفحة «المشاكل»)
 //  إذا الطالب بعده ما داخل، ينحفظ بالجهاز ويوصل أول ما يدخل
 // =====================================================
-const APP_V = "v40";
+const APP_V = "v41";
 const probSeen = new Set();
 function report(msg, kind = "error") {
   msg = String(msg || "").replace(/\s+/g, " ").trim().slice(0, 500);
@@ -376,7 +376,18 @@ function showHome() {
   const cp = current ? unitPercent(current) : 0;
   const lessons = u => (u.reading || []).length;
   app.innerHTML = `
+    <div class="card aj-banner">
+      <div class="ajb-txt">
+        <span class="ajb-logo">AJ ENGLISH</span>
+        <b>للصف السادس الإعدادي</b>
+        <span class="ajb-line"></span>
+        <span class="t-name">الأستاذ أحمد العلي</span>
+        <small>Your Success… Our Mission</small>
+      </div>
+      <img src="teacher.jpg" alt="الأستاذ أحمد العلي">
+    </div>
     <div id="ann"></div>
+    <div id="tasks"></div>
     <div class="card hero home-hero">
       <div class="hero-row">
         <div style="flex:1;min-width:0">
@@ -400,14 +411,25 @@ function showHome() {
         <span class="muted">${where || `${lessons(current)} دروس · ${current.words.length} كلمة`}</span>
         ${bar(cp)}</span>
       <span class="go">${cp || lastTab ? "تابع" : "ابدأ"}</span>
+    </button>
+    <div class="sect-h qh"><h2>أقسام الوحدة <span class="en">${current.number}</span></h2></div>
+    <div class="qgrid">${QUICK.map(([id, label, icon]) =>
+      `<button class="qtile" data-q="${id}"><span class="qi">${ic(icon, 24)}</span>${label}</button>`).join("")}</div>
+    <button class="card ai-card" id="aiHome">
+      <span class="ai-ic"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 8V4M9 13h.01M15 13h.01M10 17h4"/></svg></span>
+      <span class="info"><b>المدرس الذكي</b><span>اسأله أي سؤال عن الدرس</span></span>
+      <span class="go">اسأل الآن</span>
     </button>` : ""}
-    <div id="tasks"></div>
     <div class="sect-h"><h2>الوحدات</h2><span class="muted">${UNITS.length} وحدات</span></div>
     <div class="ugrid" id="path"></div>
     <div class="sect-h"><h2>أدوات إضافية</h2></div>
     <div id="install"></div>`;
 
-  if (current) document.getElementById("cont").onclick = () => showUnit(current, lastTab ? lastTab[0] : "book");
+  if (current) {
+    document.getElementById("cont").onclick = () => showUnit(current, lastTab ? lastTab[0] : "book");
+    app.querySelectorAll(".qtile").forEach(b => b.onclick = () => showUnit(current, b.dataset.q));
+    document.getElementById("aiHome").onclick = () => openAssistant(current);
+  }
   const grid = document.getElementById("path");
   UNITS.forEach(u => {
     const pc = u.locked ? 0 : unitPercent(u);
@@ -561,39 +583,19 @@ function runTest({ title, questions, kind, hwId, minutes, back }) {
   }, 1000);
   draw();
 }
-// ينظّف نص الملزمة: رموز الصور (base64) اللي طلعت كحروف تتحوّل لصورة إذا كانت كاملة، أو تنشال
-function cleanNoteHtml(html) {
-  if (!html || !/[A-Za-z0-9+\/]{60,}/.test(html)) return html || "";
-  const t = document.createElement("template");
-  t.innerHTML = html;
-  const walker = document.createTreeWalker(t.content, NodeFilter.SHOW_TEXT);
-  const bad = [];
-  for (let n; (n = walker.nextNode());) {
-    const s = n.nodeValue.replace(/\s+/g, "");
-    if (s.length >= 60 && /^(data:image\/[a-z+]+;base64,)?[A-Za-z0-9+\/=]+$/.test(s) && /\d/.test(s)) bad.push([n, s]);
-  }
-  bad.forEach(([n, s]) => {
-    if (/^data:image\//.test(s) && s.length > 1000) {
-      const img = document.createElement("img");
-      img.src = s; img.alt = ""; img.style.maxWidth = "100%";
-      n.replaceWith(img);
-    } else n.remove();
-  });
-  // نشيل الخانات والصفوف والجداول اللي فرغت بعد التنظيف
-  t.content.querySelectorAll("td,th,p,div,span,li").forEach(el => { if (!el.textContent.trim() && !el.querySelector("img,svg,canvas,video,audio,input,br")) el.remove(); });
-  t.content.querySelectorAll("tr").forEach(el => { if (!el.textContent.trim() && !el.querySelector("img,svg")) el.remove(); });
-  t.content.querySelectorAll("table").forEach(el => { if (!el.querySelector("tr")) el.remove(); });
-  return t.innerHTML;
-}
 function esc(s) { return String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
 
 // =====================================================
 //  صفحة الوحدة مع التبويبات
 // =====================================================
 const TABS = [
-  ["guide", "كيف أدرس", "target"], ["book", "الكتاب", "pages"], ["practice", "تدريب", "check"], ["activity", "النشاط", "pencil"], ["wizari", "وزاري", "exam"], ["reading", "قراءة", "book"], ["explain", "شرح", "teach"], ["words", "كلمات", "words"],
+  ["guide", "كيف أدرس", "target"], ["book", "الكتاب", "pages"], ["life", "من الحياة", "volume"], ["practice", "تدريب", "check"], ["activity", "النشاط", "pencil"], ["wizari", "وزاري", "exam"], ["reading", "قراءة", "book"], ["explain", "شرح", "teach"], ["words", "كلمات", "words"],
   ["video", "فيديو", "video"], ["quiz", "اختبار", "quiz"], ["summary", "ملخص", "notes"]
 ];
+
+// أقسام سريعة بالصفحة الرئيسية (تفتح الوحدة الحالية على التبويب)
+const QUICK = [["book", "الكتاب", "pages"], ["explain", "الشرح", "teach"], ["words", "الكلمات", "words"],
+               ["life", "من الحياة", "volume"], ["quiz", "الاختبار", "quiz"], ["wizari", "وزاري", "exam"]];
 
 function showUnit(u, tab) {
   rememberPlace(u.number, tab);
@@ -614,6 +616,7 @@ function showUnit(u, tab) {
   fab.onclick = () => openAssistant(u);
   app.appendChild(fab);
   if (tab === "book")    showBook(u, content);
+  if (tab === "life")    showLife(u, content);
   if (tab === "practice") showPractice(u, content);
   if (tab === "guide")   showGuide(u, content);
   if (tab === "activity") showActivity(u, content);
@@ -624,6 +627,135 @@ function showUnit(u, tab) {
   if (tab === "video")   showVideo(u, content);
   if (tab === "quiz")    chooseQuiz(u, content);
   if (tab === "summary") showSummary(u, content);
+}
+
+// =====================================================
+//  «من الحياة»: مواقف حقيقية من الوحدة
+//  1 اسمع الحوار · 2 عبارات تحتاجها · 3 مثّل الموقف ويا المدرس الذكي · 4 سؤال بشكل الوزاري · «أقدر…»
+//  المحتوى بملف life/u<رقم>.json على الموقع
+// =====================================================
+const lifeCache = {};
+async function loadLife(n) {
+  if (lifeCache[n]) return lifeCache[n];
+  const r = await fetch(`life/u${n}.json?v=${APP_V}`);
+  if (!r.ok) throw new Error(r.status === 404 ? "none" : "net");
+  return (lifeCache[n] = await r.json());
+}
+const CANDO_KEY = "ajCanDo";
+function canDo() { try { return JSON.parse(localStorage.getItem(CANDO_KEY) || "{}"); } catch (e) { return {}; } }
+
+async function showLife(u, content) {
+  stopSpeak();
+  content.innerHTML = stateCard("loading", "جارٍ التحميل…");
+  let L;
+  try { L = await loadLife(u.number); }
+  catch (e) {
+    content.innerHTML = e.message === "none"
+      ? stateCard("empty", "مواقف «من الحياة» لهذي الوحدة يجهّزها الأستاذ قريباً.", "volume")
+      : stateCard("error", "تعذّر التحميل. تأكد من الإنترنت وحاول مرة ثانية.");
+    return;
+  }
+  const done = canDo();
+  const n = L.scenes.length, got = L.scenes.filter(sc => done[sc.id]).length;
+  content.innerHTML = `<div class="card life-intro"><b>الإنكليزي مثل ما تستعمله بالحياة</b>
+      <div class="muted">${esc(L.intro)}</div>${bar(Math.round(got / n * 100))}
+      <div class="muted" style="font-size:12px">أتقنت <bdi>${got}</bdi> من <bdi>${n}</bdi> مواقف</div></div>
+    ${L.scenes.map((sc, i) => `<button class="card life-sc" data-i="${i}">
+      <span class="ls-n en">${i + 1}</span>
+      <span class="info"><b>${esc(sc.title)}</b><span class="muted">أقدر ${esc(sc.cando)}</span></span>
+      ${done[sc.id] ? `<span class="ls-ok">${ic("check", 18)}</span>` : ""}</button>`).join("")}
+    ${EB.me && EB.me.teacher && L.teacher ? `<details class="card life-teacher"><summary><b>للأستاذ: خطة الحصة (35 دقيقة)</b></summary>
+      ${L.teacher.map(t => `<p><b>${esc(t.step)}</b> · <bdi>${esc(t.min)}</bdi> د<br>${esc(t.what)}</p>`).join("")}</details>` : ""}`;
+  content.querySelectorAll(".life-sc").forEach(b => b.onclick = () => showScene(u, L, +b.dataset.i, content));
+}
+
+function showScene(u, L, i, content) {
+  stopSpeak();
+  const sc = L.scenes[i], done = canDo();
+  content.innerHTML = `<button class="secondary life-back">${ic("back", 18)} كل المواقف</button>
+    <div class="card life-sit"><div class="eyebrow">الموقف <bdi>${i + 1}</bdi> · الدرس <bdi>${esc(sc.lesson)}</bdi></div>
+      <h3>${esc(sc.title)}</h3><p>${esc(sc.situation)}</p>
+      <div class="life-goal">${ic("target", 18)}<span>أقدر ${esc(sc.cando)}</span></div></div>
+    <div class="sect-h"><h2>1. اسمع الحوار</h2><button class="secondary lsm" id="playAll">${ic("volume", 16)} كامل</button></div>
+    <div class="card dlg">${sc.dialogue.map((d, k) => `<div class="dl${d.who === sc.you ? " me" : ""}">
+        <button class="say" data-k="${k}" aria-label="استمع">${ic("volume", 18)}</button>
+        <div class="tx"><span class="who en">${esc(d.who)}</span><div class="en" dir="ltr">${esc(d.en)}</div><div class="muted">${esc(d.ar)}</div></div></div>`).join("")}</div>
+    <div class="sect-h"><h2>2. عبارات تحتاجها</h2></div>
+    <div class="card phr">${sc.phrases.map((p, k) => `<div class="ph">
+        <button class="say" data-p="${k}" aria-label="استمع">${ic("volume", 18)}</button>
+        <div class="tx"><div class="en" dir="ltr">${esc(p.en)}</div><div class="muted">${esc(p.ar)}</div></div></div>`).join("")}</div>
+    <div class="sect-h"><h2>3. جرّبها بنفسك</h2></div>
+    <div class="card life-try"><p>${esc(sc.task)}</p>
+      <button class="primary" id="rolePlay">مثّل الموقف ويا المدرس الذكي</button>
+      <div class="muted" style="font-size:12px">هو يلعب دور ${esc(sc.aiRoleAr)}، وأنت تحچي بالإنكليزي، وبالآخر يصحّحلك.</div></div>
+    <div class="sect-h"><h2>4. بشكل الوزاري</h2></div>
+    <div class="card life-wz">${sc.exam.map((q, k) => `<div class="wq">
+        <div class="muted" style="font-size:12px">${esc(q.type)}</div>
+        <div class="en" dir="ltr">${esc(q.q)}</div>
+        <button class="secondary lsm" data-a="${k}">الجواب</button>
+        <div class="ans en" dir="ltr" hidden>${esc(q.a)}</div></div>`).join("")}</div>
+    <label class="card life-done"><input type="checkbox" id="cd" ${done[sc.id] ? "checked" : ""}><span>أقدر ${esc(sc.cando)}</span></label>`;
+
+  content.querySelector(".life-back").onclick = () => showLife(u, content);
+  content.querySelectorAll(".say[data-k]").forEach(b => b.onclick = () => speak(sc.dialogue[+b.dataset.k].en, b));
+  content.querySelectorAll(".say[data-p]").forEach(b => b.onclick = () => speak(sc.phrases[+b.dataset.p].en, b));
+  const pa = content.querySelector("#playAll");
+  pa.onclick = () => speak(sc.dialogue.map(d => d.en).join(" "), pa);
+  content.querySelectorAll("[data-a]").forEach(b => b.onclick = () => {
+    const a = b.nextElementSibling; a.hidden = !a.hidden; b.textContent = a.hidden ? "الجواب" : "إخفاء";
+  });
+  content.querySelector("#cd").onchange = e => {
+    const d = canDo(); if (e.target.checked) d[sc.id] = Date.now(); else delete d[sc.id];
+    try { localStorage.setItem(CANDO_KEY, JSON.stringify(d)); } catch (x) {}
+  };
+  content.querySelector("#rolePlay").onclick = () => openRoleplay(u, sc);
+  window.scrollTo(0, 0);
+}
+
+// تمثيل أدوار: المدرس الذكي يلعب دور بالموقف، وبالآخر يقيّم الطالب بالعربي
+function openRoleplay(u, sc) {
+  const hist = [];
+  const setup = `نسوي تمثيل أدوار بالإنكليزي لطالب سادس إعدادي (الوحدة ${u.number}${u.name ? " " + u.name : ""}). ` +
+    `أنت: ${sc.aiRole}. الطالب: ${sc.youRole}. الموقف: ${sc.situation} ` +
+    `القواعد: احچِ بالإنكليزي فقط، بجملة أو جملتين سهلات بكل دور، واستعمل عبارات مثل: ${sc.phrases.map(p => p.en).join(" / ")}. ` +
+    `ابدأ أنت بأول جملة الآن. لا تصحح أثناء التمثيل. إذا كتب الطالب FINISH أو صار 6 أدوار، أوقف التمثيل واكتب تقييماً قصيراً بالعربي: ` +
+    `شنو سوّى زين، وأغلاطه مع التصحيح بالإنكليزي، وجملة وحدة مفيدة يحفظها.`;
+  const z = document.createElement("div");
+  z.className = "ai-panel";
+  z.innerHTML = `<div class="ai-box"><div class="ai-head"><b>تمثيل: ${esc(sc.title)}</b><button class="x" aria-label="إغلاق">✕</button></div>
+    <div class="ai-log"><div class="ai-msg bot">أنت ${esc(sc.youRoleAr)}، وأنا ${esc(sc.aiRoleAr)}. جاوبني بالإنكليزي. وإذا خلصت اضغط «أنهِ وقيّمني».</div></div>
+    <form class="ai-form"><input class="field" maxlength="300" dir="auto" placeholder="اكتب بالإنكليزي…"><button class="primary" type="submit">إرسال</button></form>
+    <button class="secondary" id="rpEnd" style="margin-top:6px">أنهِ وقيّمني</button>
+    <div class="muted ai-left" style="font-size:12px;text-align:center"></div></div>`;
+  document.body.appendChild(z);
+  const log = z.querySelector(".ai-log"), inp = z.querySelector("input"), btn = z.querySelector("button[type=submit]"), end = z.querySelector("#rpEnd");
+  const close = () => { stopSpeak(); z.remove(); };
+  z.querySelector(".x").onclick = close;
+  z.onclick = e => { if (e.target === z) close(); };
+  const add = (cls, html) => { const d = document.createElement("div"); d.className = "ai-msg " + cls; d.innerHTML = html; log.appendChild(d); log.scrollTop = log.scrollHeight; return d; };
+  async function send(text, show) {
+    btn.disabled = end.disabled = true;
+    if (show) add("me", esc(show));
+    const wait = add("bot", "⏳ …");
+    const r = await aiCall(() => AJAI.chat(hist, text));
+    if (r.err) wait.innerHTML = `<span style="color:var(--bad)">${r.err}</span>`;
+    else {
+      hist.push({ role: "user", text }, { role: "model", text: r.text });
+      if (hist.length > 24) hist.splice(2, 2);
+      const english = !/[؀-ۿ]/.test(r.text);
+      wait.innerHTML = aiText(r.text) + (english ? ` <button class="say rp-say" aria-label="استمع">${ic("volume", 16)}</button>` : "");
+      const s = wait.querySelector(".rp-say"); if (s) s.onclick = () => speak(r.text, s);
+    }
+    if (r.left !== undefined && r.left !== Infinity) z.querySelector(".ai-left").textContent = `باقي لك اليوم ${r.left} سؤال`;
+    btn.disabled = end.disabled = false; inp.focus();
+  }
+  z.querySelector("form").onsubmit = e => {
+    e.preventDefault();
+    const q = inp.value.trim(); if (!q) return;
+    inp.value = ""; send(q, q);
+  };
+  end.onclick = () => send("FINISH", "أنهِ وقيّمني");
+  send(setup, "");
 }
 
 // =====================================================
@@ -736,7 +868,7 @@ function pMatch(P, box) {
 }
 // بطاقة شرح مفصل (من ملفات الأستاذ) تنفتح عند الضغط
 function docCard(d, open) {
-  return `<details class="card nnote" ${open ? "open" : ""}><summary><b>📘 ${esc(d.t)}</b> <span class="muted">· شرح الأستاذ أحمد العلي</span></summary><div class="ntext">${cleanNoteHtml(d.h)}</div></details>`;
+  return `<details class="card nnote" ${open ? "open" : ""}><summary><b>📘 ${esc(d.t)}</b> <span class="muted">· شرح الأستاذ أحمد العلي</span></summary><div class="ntext">${d.h}</div></details>`;
 }
 async function showGuide(u, content) {
   content.innerHTML = stateCard("loading", "جارٍ التحميل…");
@@ -745,7 +877,7 @@ async function showGuide(u, content) {
   catch (e) { content.innerHTML = e.message === "none" ? stateCard("empty", "دليل دراسة هذه الوحدة راح يتضاف قريباً.", "target") : stateCard("error", "تعذّر تحميل الدليل. تأكد من الإنترنت."); return; }
   const D = P.docs || {}, G = P.guide || [];
   const map = G.filter(g => /خريطة/.test(g.t)), rest = G.filter(g => !/خريطة/.test(g.t));
-  const card = (g, open) => `<details class="card nnote" ${open ? "open" : ""}><summary><b>${esc(g.t)}</b></summary><div class="ntext">${cleanNoteHtml(g.h)}</div></details>`;
+  const card = (g, open) => `<details class="card nnote" ${open ? "open" : ""}><summary><b>${esc(g.t)}</b></summary><div class="ntext">${g.h}</div></details>`;
   content.innerHTML = `<p class="muted">دليل خطوة بخطوة: شنو تدرس بالوحدة، وكيف تجاوب على كل سؤال بالامتحان.</p>` +
     map.map(g => card(g, true)).join("") +
     ["passages", "writing", "unseen"].filter(k => D[k]).map(k => docCard(D[k])).join("") +
@@ -789,7 +921,7 @@ async function showExplain(u, content) {
       </button>
       <div class="explain-body" style="margin-top:10px;line-height:1.9;display:none">
         ${part.own ? part.own.html : ""}${part.html || ""}
-        ${part.text ? `<div class="ntext">${cleanNoteHtml(part.text)}</div>` : ""}
+        ${part.text ? `<div class="ntext">${part.text}</div>` : ""}
         ${EB.me && EB.me.teacher && (part.html || part.text || pages.length) ? `<div class="pdf-bar" style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0">
           <button class="primary pdf-share">${ic("pages")} PDF ومشاركة</button>
           <button class="secondary pdf-save">تنزيل PDF</button><span class="muted pdf-msg" style="align-self:center"></span></div>` : ""}
@@ -865,7 +997,7 @@ async function makeLessonPdf(u, part, share, say) {
     box.dir = "rtl";
     box.style.cssText = "position:fixed;left:-10000px;top:0;width:760px;background:#fff;color:#2d2a26;padding:28px;font-family:inherit;line-height:1.9";
     box.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #c9a24a;padding-bottom:10px;margin-bottom:14px">
-        <b style="font-size:20px;color:#8a6414">${esc(PDF_BRAND)}</b><span class="en" style="color:#7a7468;font-size:14px">${esc(title)}</span></div>${own}${part.html || ""}${part.text ? `<div class="ntext">${cleanNoteHtml(part.text)}</div>` : ""}`;
+        <b style="font-size:20px;color:#8a6414">${esc(PDF_BRAND)}</b><span class="en" style="color:#7a7468;font-size:14px">${esc(title)}</span></div>${own}${part.html || ""}${part.text ? `<div class="ntext">${part.text}</div>` : ""}`;
     box.querySelectorAll("details").forEach(d => d.open = true);
     document.body.appendChild(box);
     try {
