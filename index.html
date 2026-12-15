@@ -466,7 +466,7 @@
     .gtab td input { min-width: 46px; }
     .gtab td.glow { color: #c0392b; font-weight: 700; }
     .gprint .gtab { font-size: 15px; color: #2d2a26; }
-    .unit-banner + .tabs { grid-template-columns: repeat(5, 1fr) !important; row-gap: 4px !important; }
+    .unit-banner + .tabs { grid-template-columns: repeat(6, 1fr) !important; row-gap: 4px !important; }
     .ex .ex-h { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 8px; }
     .ex .ex-h b { font-size: 15px; line-height: 1.45; text-align: left; flex: 1; }
     .ex-id { width: 28px; height: 28px; border-radius: 8px; background: #2b2a28; color: var(--gold-2); display: grid; place-items: center; font: 800 14px "Inter", sans-serif; flex-shrink: 0; }
@@ -803,6 +803,65 @@ html.dark .ntext summary{color:#8fd19e}
       .continue .go { font-size: 13px; padding: 7px 10px; }
     }
     header .credit { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    /* ===== v41: بانر الأستاذ · أقسام الوحدة · المدرس الذكي · «من الحياة» ===== */
+    .aj-banner { display: flex; padding: 0 !important; overflow: hidden; background: #141416 !important; border: 1px solid #4a3f22 !important; min-height: 176px; color: #ece6d9; }
+    .ajb-txt { flex: 1; min-width: 0; padding: 18px 16px; display: flex; flex-direction: column; gap: 5px; }
+    .ajb-logo { font: 800 26px/1.1 "Inter", sans-serif; color: #e5b84b; direction: ltr; text-align: right; white-space: nowrap; }
+    .aj-banner b { font-family: "Cairo", sans-serif; font-size: 15px; color: #fff; }
+    .ajb-line { width: 44px; height: 2px; background: #e5b84b; margin: 3px 0; }
+    .aj-banner .t-name { font-size: 13.5px; color: #d9d4cb; }
+    .aj-banner small { margin-top: auto; font: italic 12px "Inter", sans-serif; color: #a8a29a; direction: ltr; text-align: right; }
+    .aj-banner img { width: 40%; max-width: 220px; object-fit: cover; object-position: center top; display: block; }
+    .qgrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+    .qtile { background: var(--card); border: 1px solid var(--line); border-radius: 16px; min-height: 98px; padding: 12px 6px; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 8px; font: 700 14px "Cairo", "Tajawal", sans-serif; color: var(--text); cursor: pointer; }
+    .qtile:active { transform: scale(.97); }
+    .qtile .qi { width: 44px; height: 44px; border-radius: 13px; background: #2b2a28; color: var(--gold-2); display: grid; place-items: center; }
+    .ai-card { display: flex; align-items: center; gap: 12px; width: 100%; margin-top: 12px; background: #1f1a0e !important; border: 1px solid #6b5520 !important;
+      color: #f2ede2; text-align: right; font: inherit; cursor: pointer; }
+    .ai-card .ai-ic { width: 50px; height: 50px; border-radius: 15px; background: #2e2614; color: #e5b84b; display: grid; place-items: center; flex-shrink: 0; }
+    .ai-card .info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+    .ai-card .info b { font: 700 16px "Cairo", sans-serif; } .ai-card .info span { font-size: 13px; color: #cfc6b0; }
+    .ai-card .go { background: #e5b84b; color: #1a1a1a; font-weight: 700; font-size: 14px; padding: 9px 16px; border-radius: 99px; flex-shrink: 0; }
+    html.dark .qtile .qi { background: #34302a; }
+    .life-intro { display: flex; flex-direction: column; gap: 6px; }
+    .life-intro > b { font: 700 16px "Cairo", sans-serif; }
+    .life-sc { display: flex; align-items: center; gap: 12px; width: 100%; text-align: right; font: inherit; color: inherit; cursor: pointer; }
+    .life-sc .ls-n { width: 42px; height: 42px; border-radius: 12px; background: #2b2a28; color: var(--gold-2); display: grid; place-items: center; font: 800 18px "Inter", sans-serif; flex-shrink: 0; }
+    .life-sc .info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; } .life-sc .info b { font-family: "Cairo", sans-serif; }
+    .life-sc .ls-ok { color: var(--good); }
+    .life-back { display: inline-flex; align-items: center; gap: 6px; width: auto; margin: 0 0 10px; padding: 8px 14px; }
+    .life-sit h3 { margin: 4px 0 6px; font-family: "Cairo", sans-serif; } .life-sit p { margin: 0 0 10px; line-height: 1.8; }
+    .life-goal { display: flex; gap: 8px; align-items: center; background: var(--light); border-radius: 12px; padding: 8px 10px; font-weight: 700; font-size: 14px; color: var(--gold-ink); }
+    .lsm { width: auto !important; margin: 0 !important; padding: 6px 12px !important; font-size: 13px !important; display: inline-flex; align-items: center; gap: 5px; }
+    .dlg, .phr { display: flex; flex-direction: column; gap: 10px; }
+    .dl, .ph { display: flex; gap: 10px; align-items: flex-start; }
+    .dl .tx, .ph .tx { flex: 1; min-width: 0; background: var(--light); border-radius: 14px; padding: 8px 12px; }
+    .dl.me .tx { background: #2b2a28; color: #f2ede2; } .dl.me .tx .muted { color: #b9b2a4; }
+    .dl .who { display: block; font: 700 11px "Inter", sans-serif; color: var(--gold-ink); margin-bottom: 2px; } .dl.me .who { color: #e5b84b; }
+    .dl .en, .ph .en { font-size: 15.5px; line-height: 1.6; text-align: left; }
+    .say { width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--line); background: var(--card); color: var(--gold-ink); display: grid; place-items: center; flex-shrink: 0; cursor: pointer; padding: 0; }
+    .rp-say { display: inline-grid; width: 32px; height: 32px; vertical-align: middle; margin-inline-start: 6px; }
+    .life-try p { margin: 0 0 10px; line-height: 1.8; }
+    .life-wz { display: flex; flex-direction: column; gap: 14px; }
+    .life-wz .wq { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; } .life-wz .wq > .en { align-self: stretch; text-align: left; font-size: 15px; }
+    .life-wz .ans { align-self: stretch; text-align: left; color: var(--good); font-weight: 700; }
+    .life-done { display: flex; gap: 10px; align-items: center; font-weight: 700; cursor: pointer; } .life-done input { width: 22px; height: 22px; accent-color: #c9a54e; }
+    .life-teacher summary { cursor: pointer; } .life-teacher p { line-height: 1.8; margin: 8px 0 0; }
+    @media (min-width: 1024px) {
+      #app:has(.home-hero) > .aj-banner { grid-row: 1; }
+      #app:has(.home-hero) > #ann { grid-row: 2; }
+      #app:has(.home-hero) > .home-hero { grid-row: 3; }
+      #app:has(.home-hero) > .sect-h:has(+ #cont) { grid-column: 1; grid-row: 4; }
+      #app:has(.home-hero) > #cont { grid-column: 1; grid-row: 5; }
+      #app:has(.home-hero) > .qh { grid-column: 1; grid-row: 6; }
+      #app:has(.home-hero) > .qgrid { grid-column: 1; grid-row: 7; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+      #app:has(.home-hero) > .ai-card { grid-column: 1; grid-row: 8; }
+      #app:has(.home-hero) > .sect-h:has(+ #path) { grid-column: 1; grid-row: 9; }
+      #app:has(.home-hero) > #path { grid-column: 1; grid-row: 10; }
+      #app:has(.home-hero) > #tasks { grid-column: 2; grid-row: 4 / 11; }
+      .aj-banner { min-height: 220px; } .ajb-logo { font-size: 40px; }
+    }
   </style>
   <script>try { if (localStorage.getItem("theme") === "dark") document.documentElement.classList.add("dark"); } catch (e) {}</script>
 </head>

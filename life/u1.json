@@ -1,0 +1,189 @@
+{
+  "unit": 1,
+  "intro": "خمس مواقف من الوحدة الأولى (Health). بكل موقف تسمع حوار، تتعلم العبارات، تمثّل الدور ويا المدرس الذكي، وتحل سؤال بشكل الوزاري.",
+  "teacher": [
+    { "step": "الموقف", "min": "5", "what": "اعرض الموقف وأسأل الصف: شتگول لو صرت بهذا الموقف؟ خلّهم يجاوبون بأي إنكليزي يعرفونه، بدون تصحيح." },
+    { "step": "المدخل", "min": "10", "what": "شغّل الحوار من التطبيق مرتين. بالمرة الثانية الطلاب يكتشفون القاعدة بأنفسهم (مثلاً was + ing للفعل الطويل)، وأنت تثبّتها على السبورة." },
+    { "step": "المهمة", "min": "12", "what": "أزواج: واحد مريض وواحد طبيب (أو صيدلي، صديق، جد). يبدّلون الأدوار بعد 5 دقايق. أنت تدور بين الأزواج وتسجّل الأغلاط الشائعة." },
+    { "step": "التصحيح", "min": "5", "what": "اكتب 3 أغلاط سمعتها على السبورة بدون أسماء، والصف يصححها، واربطها بسؤال بشكل الوزاري من التطبيق." },
+    { "step": "الخروج", "min": "3", "what": "كل طالب يكتب جملة عن حياته بالقاعدة (مثل: I was … when I …). الواجب: يمثّل الموقف بالتطبيق ويا المدرس الذكي ويأشّر «أقدر»." }
+  ],
+  "scenes": [
+    {
+      "id": "u1-doctor",
+      "lesson": "1–2",
+      "title": "عند الطبيب",
+      "situation": "وگعت وانت تلعب كرة قدم ورسغك يوجعك. رحت للطوارئ والطبيب يسألك شنو صار.",
+      "cando": "أوصف إصابتي للطبيب وأحچي شلون صارت",
+      "you": "Ali",
+      "aiRole": "a friendly doctor in a hospital emergency room in Karbala",
+      "aiRoleAr": "الطبيب",
+      "youRole": "a patient who hurt his wrist playing football",
+      "youRoleAr": "المريض",
+      "dialogue": [
+        { "who": "Doctor", "en": "Hello. What seems to be the problem?", "ar": "هلا. شنو المشكلة؟" },
+        { "who": "Ali", "en": "My wrist hurts a lot. I can't move it.", "ar": "رسغي يوجعني هواية، ما أگدر أحرّكه." },
+        { "who": "Doctor", "en": "How did you do it?", "ar": "شلون صارت؟" },
+        { "who": "Ali", "en": "I was playing football, and I fell over.", "ar": "چنت ألعب كرة قدم ووگعت." },
+        { "who": "Doctor", "en": "Is it swollen?", "ar": "هو منتفخ؟" },
+        { "who": "Ali", "en": "Yes, it is. Do you think it's broken?", "ar": "إي. تعتقد مكسور؟" },
+        { "who": "Doctor", "en": "Probably not, but you need an X-ray to make sure.", "ar": "على الأغلب لا، بس تحتاج أشعة حتى نتأكد." },
+        { "who": "Ali", "en": "How long will it take to get better?", "ar": "شگد ياخذ وقت حتى يطيب؟" },
+        { "who": "Doctor", "en": "About two weeks. Don't lift anything heavy.", "ar": "تقريباً أسبوعين. لا تشيل شي ثقيل." }
+      ],
+      "phrases": [
+        { "en": "My wrist hurts.", "ar": "رسغي يوجعني." },
+        { "en": "I've got a pain in my knee.", "ar": "عندي ألم بركبتي." },
+        { "en": "It's really swollen.", "ar": "كلش منتفخ." },
+        { "en": "I was playing football when I fell over.", "ar": "چنت ألعب كرة قدم من وگعت." },
+        { "en": "Do you think it's broken?", "ar": "تعتقد مكسور؟" }
+      ],
+      "task": "مثّل دور المريض: گول للطبيب شنو يوجعك، وشلون صارت الإصابة باستعمال was/were + ing ويا الماضي البسيط.",
+      "exam": [
+        { "type": "Correct the verbs", "q": "I (play) football when I (fall) over.", "a": "I was playing football when I fell over." },
+        { "type": "Choose the correct answer", "q": "My back is (pain / sore / hurts).", "a": "sore" },
+        { "type": "Do as required (Use: when)", "q": "While I was running, I twisted my ankle.", "a": "I was running when I twisted my ankle." }
+      ]
+    },
+    {
+      "id": "u1-pharmacy",
+      "lesson": "1",
+      "title": "بالصيدلية",
+      "situation": "عندك صداع وحرارة وحلگك ملتهب. رحت للصيدلية تشتري دوا.",
+      "cando": "أشرح أعراضي للصيدلي وأفهم شلون آخذ الدوا",
+      "you": "Hussein",
+      "aiRole": "a pharmacist in a pharmacy in Karbala",
+      "aiRoleAr": "الصيدلي",
+      "youRole": "a customer with a headache, a temperature and a sore throat",
+      "youRoleAr": "الزبون",
+      "dialogue": [
+        { "who": "Pharmacist", "en": "Good evening. Can I help you?", "ar": "مساء الخير. أگدر أساعدك؟" },
+        { "who": "Hussein", "en": "Yes, please. I've got a terrible headache.", "ar": "إي رجاءً. عندي صداع شديد." },
+        { "who": "Pharmacist", "en": "Have you got a temperature?", "ar": "عندك حرارة؟" },
+        { "who": "Hussein", "en": "Yes. I have a temperature of 38, and I've got a sore throat.", "ar": "إي، حرارتي 38، وحلگي ملتهب." },
+        { "who": "Pharmacist", "en": "You should take these painkillers twice a day, after food.", "ar": "لازم تاخذ هذي المسكّنات مرتين باليوم بعد الأكل." },
+        { "who": "Hussein", "en": "Can I take them on an empty stomach?", "ar": "أگدر آخذها على معدة فارغة؟" },
+        { "who": "Pharmacist", "en": "No, you shouldn't. And drink a lot of water.", "ar": "لا، ما لازم. واشرب مي هواية." },
+        { "who": "Hussein", "en": "Thank you. How much are they?", "ar": "شكراً. بيش؟" },
+        { "who": "Pharmacist", "en": "Three thousand dinars. If you don't feel better in three days, see a doctor.", "ar": "ثلاث آلاف دينار. إذا ما تحسّنت خلال ثلاث أيام، راجع طبيب." }
+      ],
+      "phrases": [
+        { "en": "I've got a terrible headache.", "ar": "عندي صداع شديد." },
+        { "en": "I have a temperature of 38.", "ar": "حرارتي 38." },
+        { "en": "I've got a sore throat.", "ar": "حلگي ملتهب." },
+        { "en": "How often should I take them?", "ar": "كل شگد لازم آخذها؟" },
+        { "en": "You should drink a lot of water.", "ar": "لازم تشرب مي هواية." }
+      ],
+      "task": "مثّل دور الزبون: وصّف أعراضك للصيدلي، واسأله شلون وكل شگد تاخذ الدوا.",
+      "exam": [
+        { "type": "Choose the correct answer", "q": "I've got a (sore / pain / hurt) throat.", "a": "sore" },
+        { "type": "Do as required (Use: should)", "q": "It's a good idea to drink a lot of water.", "a": "You should drink a lot of water." },
+        { "type": "Correct the mistake", "q": "I have pain my back.", "a": "I have a pain in my back." }
+      ]
+    },
+    {
+      "id": "u1-smoking",
+      "lesson": "4",
+      "title": "صديقك يريد يترك التدخين",
+      "situation": "صديقك مصطفى بدا يدخّن وهسه يگول ما يگدر يوقف. انت تنصحه.",
+      "cando": "أنصح صديق يترك عادة مضرّة باستعمال الأفعال المركّبة",
+      "you": "Ali",
+      "aiRole": "a teenage friend called Mustafa who started smoking and finds it hard to stop",
+      "aiRoleAr": "صديقك مصطفى",
+      "youRole": "a friend who gives advice",
+      "youRoleAr": "الصديق اللي ينصح",
+      "dialogue": [
+        { "who": "Mustafa", "en": "I took up smoking last year. Now I can't stop.", "ar": "بديت أدخّن السنة الفاتت، وهسه ما أگدر أوقف." },
+        { "who": "Ali", "en": "You should give it up. It's really unhealthy.", "ar": "لازم تتركه، كلش مضر بالصحة." },
+        { "who": "Mustafa", "en": "I know, but it's impossible for me.", "ar": "أدري، بس مستحيل عليّ." },
+        { "who": "Ali", "en": "It isn't impossible. Why don't you take up a sport instead?", "ar": "مو مستحيل. ليش ما تبدي رياضة بداله؟" },
+        { "who": "Mustafa", "en": "Like what?", "ar": "مثل شنو؟" },
+        { "who": "Ali", "en": "Swimming or running. I can pick you up after school, and we can go together.", "ar": "سباحة أو ركض. أگدر آخذك بالسيارة بعد الدوام ونروح سوه." },
+        { "who": "Mustafa", "en": "OK, I'll try. Don't give up on me!", "ar": "زين، راح أحاول. لا تيأس منّي!" }
+      ],
+      "phrases": [
+        { "en": "You should give it up.", "ar": "لازم تتركه." },
+        { "en": "Why don't you take up a sport?", "ar": "ليش ما تبدي رياضة؟" },
+        { "en": "It's really unhealthy.", "ar": "كلش مضر بالصحة." },
+        { "en": "It isn't impossible.", "ar": "مو مستحيل." },
+        { "en": "I can pick you up after school.", "ar": "أگدر آخذك بعد الدوام." }
+      ],
+      "task": "مثّل دور الصديق: انصح مصطفى يترك التدخين، واقترح عليه هواية، واستعمل give up وtake up.",
+      "exam": [
+        { "type": "Do as required (Use a pronoun)", "q": "He gave up smoking.", "a": "He gave it up." },
+        { "type": "Choose the correct answer", "q": "It's (unpossible / impossible / inpossible) to stop at once.", "a": "impossible" },
+        { "type": "Complete according to the pattern", "q": "happy → unhappy,  healthy → ……", "a": "unhealthy" }
+      ]
+    },
+    {
+      "id": "u1-grandpa",
+      "lesson": "6",
+      "title": "شلون چان يعيش جدّك",
+      "situation": "تسأل جدّك عن حياته من چان شاب، وتقارنها بحياتنا هسه.",
+      "cando": "أقارن الحياة قبل وهسه باستعمال used to",
+      "you": "Ali",
+      "aiRole": "a kind Iraqi grandfather talking about his life when he was young",
+      "aiRoleAr": "الجد",
+      "youRole": "a grandson asking about the past",
+      "youRoleAr": "الحفيد",
+      "dialogue": [
+        { "who": "Ali", "en": "Grandpa, what was life like when you were young?", "ar": "جدّو، شلون چانت الحياة من چنت شاب؟" },
+        { "who": "Grandfather", "en": "It was very different. We didn't use to have mobile phones.", "ar": "چانت كلش مختلفة. ما چان عدنا موبايلات." },
+        { "who": "Ali", "en": "How did you use to talk to your friends?", "ar": "شلون چنت تحچي ويا أصدقاءك؟" },
+        { "who": "Grandfather", "en": "We used to visit each other every evening.", "ar": "چنا نزور بعضنا كل مسا." },
+        { "who": "Ali", "en": "Did you use to walk to school?", "ar": "چنت تمشي للمدرسة؟" },
+        { "who": "Grandfather", "en": "Yes, I did. People used to walk everywhere, so they were healthier.", "ar": "إي. الناس چانوا يمشون لكل مكان، فچانت صحتهم أحسن." },
+        { "who": "Ali", "en": "Life is easier now than it used to be.", "ar": "الحياة هسه أسهل مما چانت." },
+        { "who": "Grandfather", "en": "Yes, but people aren't as active as they used to be.", "ar": "إي، بس الناس مو نشيطين مثل قبل." }
+      ],
+      "phrases": [
+        { "en": "What was life like when you were young?", "ar": "شلون چانت الحياة من چنت شاب؟" },
+        { "en": "We used to visit each other.", "ar": "چنا نزور بعضنا." },
+        { "en": "We didn't use to have mobile phones.", "ar": "ما چان عدنا موبايلات." },
+        { "en": "Did you use to walk to school?", "ar": "چنت تمشي للمدرسة؟" },
+        { "en": "Life is easier now than it used to be.", "ar": "الحياة هسه أسهل مما چانت." }
+      ],
+      "task": "مثّل دور الحفيد: اسأل جدّك 4 أسئلة بـ Did you use to …? وقارن حياته بحياتك.",
+      "exam": [
+        { "type": "Correct the mistake", "q": "Did you used to walk to school?", "a": "Did you use to walk to school?" },
+        { "type": "Do as required (Use: used to)", "q": "People walked everywhere in the past. They don't now.", "a": "People used to walk everywhere." },
+        { "type": "Make negative", "q": "My father used to drive a car.", "a": "My father didn't use to drive a car." }
+      ]
+    },
+    {
+      "id": "u1-opinion",
+      "lesson": "7–8",
+      "title": "رأيك: التلفون وقت السياقة",
+      "situation": "الأستاذ فتح نقاش بالصف: هل يجوز للسايق يستعمل التلفون وهو يسوق؟ انت تعطي رأيك وترتّب أسبابك.",
+      "cando": "أعطي رأيي وأرتّب أسبابي بكلمات الربط",
+      "you": "Ali",
+      "aiRole": "an English teacher leading a class discussion",
+      "aiRoleAr": "الأستاذ",
+      "youRole": "a student giving his opinion with reasons",
+      "youRoleAr": "الطالب",
+      "dialogue": [
+        { "who": "Teacher", "en": "Should drivers use their phones while they are driving?", "ar": "يجوز للسواق يستعملون تلفوناتهم وهم يسوقون؟" },
+        { "who": "Ali", "en": "In my opinion, no, they shouldn't.", "ar": "برأيي، لا، ما لازم." },
+        { "who": "Teacher", "en": "Why not?", "ar": "ليش لا؟" },
+        { "who": "Ali", "en": "Firstly, it's dangerous. Drivers don't look at the road.", "ar": "أولاً، خطر. السايق ما يباوع على الطريق." },
+        { "who": "Ali", "en": "Secondly, it causes accidents. Yesterday, a man was texting while he was driving, and he hit a car.", "ar": "ثانياً، يسبّب حوادث. البارحة رجّال چان يكتب رسالة وهو يسوق، وضرب سيارة." },
+        { "who": "Teacher", "en": "That's a good point. Anything else?", "ar": "نقطة زينة. بعد شي؟" },
+        { "who": "Ali", "en": "Finally, it's illegal in many countries. As a result, drivers can pay a big fine.", "ar": "أخيراً، ممنوع قانوناً بدول هواية، ونتيجة لذلك ممكن السايق يدفع غرامة كبيرة." },
+        { "who": "Teacher", "en": "Excellent. You organised your ideas very well.", "ar": "ممتاز. رتّبت أفكارك كلش زين." }
+      ],
+      "phrases": [
+        { "en": "In my opinion, …", "ar": "برأيي، …" },
+        { "en": "Firstly, …", "ar": "أولاً، …" },
+        { "en": "Secondly, …", "ar": "ثانياً، …" },
+        { "en": "As a result, …", "ar": "نتيجة لذلك، …" },
+        { "en": "Finally, …", "ar": "أخيراً، …" }
+      ],
+      "task": "مثّل دور الطالب: أعطِ رأيك بثلاث أسباب مرتّبة بـ Firstly وSecondly وFinally، والأستاذ يناقشك.",
+      "exam": [
+        { "type": "Choose the correct answer", "q": "Using a phone is dangerous. (As a result / In my opinion), many accidents happen.", "a": "As a result" },
+        { "type": "Join with: while", "q": "He was driving. He was texting.", "a": "He was texting while he was driving." },
+        { "type": "Give the opposite (use a prefix)", "q": "legal", "a": "illegal" }
+      ]
+    }
+  ]
+}
