@@ -39,7 +39,19 @@ const db   = initializeFirestore(fb, { localCache: persistentLocalCache() });
 const nav = document.querySelector("nav");
 const teacherBtn = document.querySelector('nav [data-page="teacher"]');
 const SECTIONS = ["أ", "ب", "ج", "د"];
-const CACHE_KEY = "english-book-units";   // نسخة من المحتوى للعمل بدون إنترنت
+// =====================================================
+//  الصفوف: من الأول المتوسط إلى السادس الإعدادي
+//  السادس يبقى على أسماء المستندات القديمة، وباقي الصفوف تبدأ بـ g<رقم>-
+// =====================================================
+const GRADES = { 1: "الأول المتوسط", 2: "الثاني المتوسط", 3: "الثالث المتوسط", 4: "الرابع الإعدادي", 5: "الخامس الإعدادي", 6: "السادس الإعدادي" };
+const GRADE_KEY = "eb-grade";   // آخر صف اختاره الأستاذ
+let G = 6;                      // الصف الحالي
+const gradeOf = s => { const g = Number(s && s.grade); return GRADES[g] ? g : 6; };
+const gid = id => G === 6 ? id : `g${G}-${id}`;
+const sameGrade = x => gradeOf(x) === G;
+EB.grade = () => G; EB.GRADES = GRADES;
+const cacheKey = () => "english-book-units" + (G === 6 ? "" : "-g" + G);   // نسخة من المحتوى للعمل بدون إنترنت
+const clearUnitCache = () => Object.keys(GRADES).forEach(g => localStorage.removeItem("english-book-units" + (g === "6" ? "" : "-g" + g)));
 
 // رقم خاص بهذا الجهاز: الحساب يُربط بأول جهاز يدخل منه، ولا يفتح على جهاز ثاني
 // إلا إذا فكّ الأستاذ الربط (حتى لا يتشارك أكثر من طالب نفس الحساب)
@@ -72,7 +84,7 @@ function screen(html) {
 
 EB.logout = async () => {
   EB.resetLocal();
-  localStorage.removeItem(CACHE_KEY);
+  clearUnitCache();
   await signOut(auth);
 };
 
@@ -100,7 +112,7 @@ onAuthStateChanged(auth, async user => {
   if (!String(user.email || "").endsWith(STUDENT_DOMAIN)) {
     if (isAdmin === null)
       return showMessage(ic("alert", 40), "تعذّر التحقق من الحساب. تأكد من الإنترنت ثم أعد فتح التطبيق.", user);
-    localStorage.removeItem(CACHE_KEY);
+    clearUnitCache();
     await signOut(auth).catch(() => {});
     return showLogin("هذا الحساب غير مسموح. الطلاب يدخلون باسم المستخدم والرقم السري اللي أعطاهم الأستاذ.");
   }
@@ -114,14 +126,14 @@ onAuthStateChanged(auth, async user => {
       updateDoc(doc(db, "users", user.uid), { device: DEVICE }).catch(() => {});
     } else if (d.device !== DEVICE) {
       entered = false;
-      localStorage.removeItem(CACHE_KEY);
+      clearUnitCache();
       return showMessage(ic("lock", 40), "هذا الحساب مفتوح على جهاز ثاني، وكل حساب يشتغل على جهاز واحد فقط.<br>إذا غيّرت تلفونك، اطلب من الأستاذ «فك ربط الجهاز».", user);
     }
     if (d.status === "approved") {
       if (!entered) enterBook(user, d);
     } else if (d.status === "blocked") {
       entered = false;
-      localStorage.removeItem(CACHE_KEY);
+      clearUnitCache();
       showMessage(ic("ban", 40), "تم إيقاف حسابك. راجع الأستاذ.", user);
     } else {
       showMessage("⏳", "تم إرسال طلبك. انتظر موافقة الأستاذ، وسيُفتح الكتاب تلقائياً.", user);
@@ -259,6 +271,8 @@ async function enterBook(user, data) {
   // الاسم الأول للترحيب في الصفحة الرئيسية
   EB.firstName = String((data && data.name) || user.displayName || "").trim().split(/\s+/)[0] || "";
   EB.me = { uid: user.uid, name: (data && data.name) || user.displayName || "", section: (data && data.section) || "", teacher: !data };
+  G = data ? gradeOf(data) : (GRADES[Number(localStorage.getItem(GRADE_KEY))] ? Number(localStorage.getItem(GRADE_KEY)) : 6);
+  EB.me.grade = G;
   screen(stateCard("loading", "جارٍ تحميل الكتاب…"));
   EB.setUnits(await loadUnits());
   // روابط فيديو سكشنات الأدب (يضيفها الأستاذ من أدوات الصف)
@@ -341,7 +355,7 @@ function toast(html) {
 // =====================================================
 //  الإعلانات والواجبات والامتحان الشامل (بيانات)
 // =====================================================
-const forMe = x => !x.section || EB.me?.teacher || x.section === EB.me?.section;
+const forMe = x => sameGrade(x) && (!x.section || EB.me?.teacher || x.section === EB.me?.section);
 const bySeconds = (a, b) => (b.created?.seconds || 0) - (a.created?.seconds || 0);
 EB.loadAnnouncements = async () => {
   try { return (await getDocs(collection(db, "announcements"))).docs.map(d => ({ id: d.id, ...d.data() })).filter(forMe).sort(bySeconds); }
@@ -359,7 +373,7 @@ EB.loadMyResults = async () => {
 // نتيجة واجب: مستند واحد لكل طالب (لا يُعاد الحل) — نتيجة امتحان: مستند جديد كل مرة
 EB.submitResult = async r => {
   if (!EB.me || EB.me.teacher) return "teacher";
-  const data = { ...r, userId: EB.me.uid, name: EB.me.name, section: EB.me.section, at: serverTimestamp() };
+  const data = { ...r, userId: EB.me.uid, name: EB.me.name, section: EB.me.section, grade: G, at: serverTimestamp() };
   if (r.kind === "hw") await setDoc(doc(db, "results", "hw_" + r.hwId + "_" + EB.me.uid), data);
   else await addDoc(collection(db, "results"), data);
   return "ok";
@@ -368,7 +382,7 @@ EB.submitResult = async r => {
 // تمارين كتاب النشاط: مجموعة activity، مستند لكل وحدة
 // النشاط: نجيب أحدث نسخة من السيرفر أولاً، وإذا ماكو إنترنت نستعمل النسخة المحفوظة بالجهاز
 EB.loadActivity = async n => {
-  const ref = doc(db, "activity", "unit-" + n);
+  const ref = doc(db, "activity", gid("unit-" + n));
   const parse = d => d.exists() ? JSON.parse(d.data().data) : null;
   // المحفوظ بالجهاز أولاً (فوري)، والتحديث من السيرفر بالخلفية
   try {
@@ -383,13 +397,14 @@ EB.loadActivity = async n => {
 async function loadUnits() {
   const fetchNow = async () => {
     const snap = await getDocs(collection(db, "content"));
-    const units = snap.docs.map(d => JSON.parse(d.data().data)).sort((a, b) => a.number - b.number);
-    if (units.length) localStorage.setItem(CACHE_KEY, JSON.stringify(units));
+    const mine = new RegExp("^" + gid("unit-") + "\\d+$");
+    const units = snap.docs.filter(d => mine.test(d.id)).map(d => JSON.parse(d.data().data)).sort((a, b) => a.number - b.number);
+    if (units.length) localStorage.setItem(cacheKey(), JSON.stringify(units));
     return units;
   };
   // إذا عندنا نسخة محفوظة نفتح بيها فوراً، ونحدّثها بالخلفية
   let cached = [];
-  try { cached = JSON.parse(localStorage.getItem(CACHE_KEY) || "[]"); } catch (e) {}
+  try { cached = JSON.parse(localStorage.getItem(cacheKey()) || "[]"); } catch (e) {}
   if (cached.length) {
     fetchNow().then(u => { if (u.length) EB.setUnits(u); }).catch(() => {});
     return cached;
@@ -413,12 +428,17 @@ EB.showTeacher = async function showTeacher() {
     app.innerHTML = `<div class="error">تعذّر تحميل الطلاب: ${esc(e.code)}</div>`;
     return;
   }
+  students = students.filter(sameGrade);   // طلاب الصف المختار فقط
   const count = s => students.filter(x => x.status === s).length;
   const list = students
     .filter(x => x.status === filter && (!sectionFilter || x.section === sectionFilter))
     .sort((a, b) => (a.section + a.name).localeCompare(b.section + b.name, "ar"));
 
   app.innerHTML = `
+    <label>الصف</label>
+    <select class="field" id="grade">
+      ${Object.entries(GRADES).map(([g, n]) => `<option value="${g}" ${Number(g) === G ? "selected" : ""}>${n}</option>`).join("")}
+    </select>
     <div class="tabs">
       ${Object.entries(STATUS).map(([k, label]) =>
         `<button data-f="${k}" class="${k === filter ? "active" : ""}">${label} (${count(k)})</button>`).join("")}
@@ -430,7 +450,7 @@ EB.showTeacher = async function showTeacher() {
     <div id="list">${list.length ? "" : stateCard("empty", "لا يوجد طلاب هنا.", "list")}</div>
     <div class="card">
       <h2>${ic("plus")} إضافة طالب</h2>
-      <p class="muted">تسوّي للطالب اسم مستخدم ورقم سري وتعطيه إياهم. الحساب يُقبل مباشرة.</p>
+      <p class="muted">تسوّي للطالب اسم مستخدم ورقم سري وتعطيه إياهم. الحساب يُقبل مباشرة، وينضاف إلى <b>${GRADES[G]}</b>.</p>
       <label>الاسم الثلاثي</label>
       <input class="field" id="nName" maxlength="60">
       <label>الشعبة</label>
@@ -466,6 +486,7 @@ EB.showTeacher = async function showTeacher() {
     <details class="card upl">
       <summary>${ic("upload")} أدوات رفع المحتوى <span class="muted">(الكتاب، النشاط، الملازم، الصفحات، القاموس)</span></summary>
     <div class="upl-sec">
+      <p class="muted" style="margin:0 0 8px">كل ملف ترفعه هنا ينضاف إلى <b>${GRADES[G]}</b> فقط.</p>
       <h2>${ic("upload")} رفع محتوى الكتاب</h2>
       <p class="muted">اختر ملف <b>units.js</b> من حاسوبك. سيصل المحتوى الجديد لكل الطلاب المقبولين.</p>
       <input type="file" id="file" accept=".js,.txt" class="field">
@@ -500,6 +521,12 @@ EB.showTeacher = async function showTeacher() {
 
   app.querySelectorAll("[data-f]").forEach(b => b.onclick = () => { filter = b.dataset.f; showTeacher(); });
   app.querySelector("#sec").onchange = e => { sectionFilter = e.target.value; showTeacher(); };
+  app.querySelector("#grade").onchange = async e => {
+    G = Number(e.target.value); EB.me.grade = G; localStorage.setItem(GRADE_KEY, String(G));
+    app.innerHTML = stateCard("loading", "جارٍ تحميل " + GRADES[G] + "…");
+    EB.setUnits(await loadUnits()); EB.resetGradeCache && EB.resetGradeCache();
+    showTeacher();
+  };
   app.querySelector("#out").onclick = EB.logout;
   app.querySelector("#file").onchange = e => uploadUnits(e.target.files[0]);
   app.querySelector("#bookfile").onchange = e => uploadBookPages(e.target.files[0]);
@@ -574,7 +601,7 @@ async function addStudent() {
     // الطالب الجديد يكتب طلبه (القواعد تسمح له فقط)، ثم الأستاذ يقبله
     const sdb = getFirestore(creatorAuth.app);
     await setDoc(doc(sdb, "users", cred.user.uid), {
-      name, section, email: user + STUDENT_DOMAIN, status: "pending", createdAt: serverTimestamp()
+      name, section, grade: G, email: user + STUDENT_DOMAIN, status: "pending", createdAt: serverTimestamp()
     });
     await signOut(creatorAuth);
     await updateDoc(doc(db, "users", cred.user.uid), { status: "approved" });
@@ -600,7 +627,7 @@ async function cachedDoc(ref) {
   return getDoc(ref);
 }
 EB.loadBookIndex = async () => {
-  const d = await cachedDoc(doc(db, "bookPages", "index"));
+  const d = await cachedDoc(doc(db, "bookPages", gid("index")));
   return d.exists() ? d.data().units || {} : {};
 };
 // الذكاء الاصطناعي: حد يومي لكل طالب (50 طلب باليوم). الأستاذ بلا حد.
@@ -620,22 +647,22 @@ EB.aiUse = async () => {
 
 // شرح الملازم: فهرس لكل وحدة (bookPages/notes-uN) وصفحة لكل صورة (bookPages/mN-...)
 EB.loadNotes = async unit => {
-  const ref = doc(db, "bookPages", "notes-u" + unit);
+  const ref = doc(db, "bookPages", gid("notes-u" + unit));
   try { const d = await getDocFromServer(ref); return d.exists() ? JSON.parse(d.data().data) : []; }
   catch (e) { try { const c = await getDocFromCache(ref); if (c.exists()) return JSON.parse(c.data().data); } catch (e2) {} return null; }
 };
 EB.loadNotePage = async id => {
-  const d = await cachedDoc(doc(db, "bookPages", id));
+  const d = await cachedDoc(doc(db, "bookPages", gid(id)));
   return d.exists() ? d.data().img : "";
 };
 EB.loadBookPage = async (unit, n) => {
-  const d = await cachedDoc(doc(db, "bookPages", `u${unit}-${String(n).padStart(2, "0")}`));
+  const d = await cachedDoc(doc(db, "bookPages", gid(`u${unit}-${String(n).padStart(2, "0")}`)));
   return d.exists() ? { img: d.data().img, blocks: d.data().blocks || [] } : null;
 };
 
 // قاموس الترجمة الفورية: يُحفظ في Firebase مرة واحدة، وينزل لكل تلفون مرة واحدة
 EB.loadDict = async () => {
-  const d = await cachedDoc(doc(db, "bookPages", "dict"));
+  const d = await cachedDoc(doc(db, "bookPages", gid("dict")));
   return d.exists() ? d.data().map || {} : {};
 };
 
@@ -660,7 +687,7 @@ async function showAnnTeacher() {
     const text = app.querySelector("#aText").value.trim();
     if (!text) return;
     e.currentTarget.disabled = true;
-    try { await addDoc(collection(db, "announcements"), { text, section: app.querySelector("#aSec").value, created: serverTimestamp() }); showAnnTeacher(); }
+    try { await addDoc(collection(db, "announcements"), { text, section: app.querySelector("#aSec").value, grade: G, created: serverTimestamp() }); showAnnTeacher(); }
     catch (err) { app.querySelector("#aMsg").innerHTML = `<div class="error">تعذّر النشر: ${esc(err.code)}</div>`; e.currentTarget.disabled = false; }
   };
   app.querySelectorAll("[data-del]").forEach(b => b.onclick = async () => {
@@ -708,7 +735,7 @@ async function showHwTeacher() {
     e.currentTarget.disabled = true;
     const r = L && (u.reading || []).find(p => p && p.lesson === L);
     try { await addDoc(collection(db, "homework"), { title: `Unit ${u.number}` + (L ? ` · ${r ? r.title : "Lesson " + L}` : ""),
-        unit: u.number, lesson: L, qs, section: app.querySelector("#hS").value, due: app.querySelector("#hD").value, created: serverTimestamp() });
+        unit: u.number, lesson: L, qs, section: app.querySelector("#hS").value, grade: G, due: app.querySelector("#hD").value, created: serverTimestamp() });
       showHwTeacher(); }
     catch (err) { app.querySelector("#hMsg").innerHTML = `<div class="error">تعذّر الإرسال: ${esc(err.code)}</div>`; e.currentTarget.disabled = false; }
   };
@@ -778,7 +805,7 @@ let gSec = "", gExam = "s1m1", gView = "enter", attDate = "";
 
 async function sectionStudents(sec) {
   const all = (await getDocs(collection(db, "users"))).docs.map(d => ({ id: d.id, ...d.data() }));
-  return all.filter(s => s.status === "approved" && s.section === sec)
+  return all.filter(s => s.status === "approved" && s.section === sec && sameGrade(s))
             .sort((a, b) => a.name.localeCompare(b.name, "ar"));
 }
 const secPicker = (sel, id) => `<select class="field" id="${id}"><option value="">— اختر الشعبة —</option>
@@ -799,9 +826,9 @@ async function showAttendance() {
   let st, marks = {}, history = [];
   try {
     st = await sectionStudents(gSec);
-    const d = await getDoc(doc(db, "attendance", `${gSec}_${attDate}`));
+    const d = await getDoc(doc(db, "attendance", gid(`${gSec}_${attDate}`)));
     if (d.exists()) marks = { ...(d.data().marks || {}) };
-    history = (await getDocs(query(collection(db, "attendance"), where("section", "==", gSec)))).docs.map(x => x.data());
+    history = (await getDocs(query(collection(db, "attendance"), where("section", "==", gSec)))).docs.map(x => x.data()).filter(sameGrade);
   } catch (e) { box.innerHTML = `<div class="error">تعذّر التحميل: ${esc(e.code)}. تأكد أن قواعد Firebase الجديدة منشورة.</div>`; return; }
   if (!st.length) { box.innerHTML = stateCard("empty", "لا يوجد طلاب مقبولون في هذه الشعبة.", "list"); return; }
   const LBL = { p: "حاضر", a: "غائب", e: "مجاز" };
@@ -829,7 +856,7 @@ async function showAttendance() {
   box.querySelector("#aSave").onclick = async e => {
     const msg = box.querySelector("#aMsg"); e.currentTarget.disabled = true;
     try {
-      await setDoc(doc(db, "attendance", `${gSec}_${attDate}`), { section: gSec, date: attDate, marks, at: serverTimestamp() });
+      await setDoc(doc(db, "attendance", gid(`${gSec}_${attDate}`)), { section: gSec, grade: G, date: attDate, marks, at: serverTimestamp() });
       msg.innerHTML = `<div class="ok" style="padding:10px;border-radius:10px">${ic("check")} تم حفظ غياب ${esc(attDate)}.</div>`;
       setTimeout(showAttendance, 900);
     } catch (err) { msg.innerHTML = `<div class="error">تعذّر الحفظ: ${esc(err.code)}</div>`; e.currentTarget.disabled = false; }
@@ -894,7 +921,7 @@ function gradesEntry(box, st, grades) {
       box.querySelectorAll("tbody tr").forEach(tr => {
         const s = st.find(x => x.id === tr.dataset.id), m = {};
         tr.querySelectorAll("input").forEach(i => { if (i.value !== "") m[i.dataset.k] = Number(i.value); });
-        batch.set(doc(db, "grades", s.id), { name: s.name, section: s.section, marks: { [gExam]: m }, updated: serverTimestamp() }, { merge: true });
+        batch.set(doc(db, "grades", s.id), { name: s.name, section: s.section, grade: G, marks: { [gExam]: m }, updated: serverTimestamp() }, { merge: true });
       });
       await batch.commit();
       msg.innerHTML = `<div class="ok" style="padding:10px;border-radius:10px">${ic("check")} تم حفظ درجات ${examName(gExam)}.</div>`;
@@ -925,7 +952,7 @@ function gradesKashf(box, st, grades) {
   box.querySelector("#kPdf").onclick = async e => {
     const msg = box.querySelector("#kMsg"); e.currentTarget.disabled = true;
     try {
-      await EB.htmlPdf(`<h3 style="margin:0 0 10px">كشف درجات اللغة الإنكليزية · السادس الإعدادي · شعبة ${esc(gSec)}</h3>${tableHtml}`,
+      await EB.htmlPdf(`<h3 style="margin:0 0 10px">كشف درجات اللغة الإنكليزية · ${GRADES[G]} · شعبة ${esc(gSec)}</h3>${tableHtml}`,
         `كشف درجات - شعبة ${gSec}.pdf`, t => msg.textContent = t);
       msg.textContent = "";
     } catch (err) { msg.innerHTML = `<div class="error">${esc(err.message)}</div>`; }
@@ -1048,7 +1075,7 @@ async function uploadActivity(file) {
     let n = 0;
     for (const a of units) {
       if (!a.unit || !a.lessons) continue;
-      await setDoc(doc(db, "activity", "unit-" + a.unit), { unit: a.unit, data: JSON.stringify(a), updated: serverTimestamp() });
+      await setDoc(doc(db, "activity", gid("unit-" + a.unit)), { unit: a.unit, data: JSON.stringify(a), updated: serverTimestamp() });
       msg.textContent = `⏳ رفع نشاط الوحدة ${a.unit}…`; n++;
     }
     msg.innerHTML = `<div class="ok" style="padding:10px;border-radius:10px">${ic("check")} تم رفع نشاط ${n} وحدات.</div>`;
@@ -1069,7 +1096,7 @@ async function buildDict() {
       part.forEach((w, k) => { if (out[k] && out[k].trim()) map[w] = out[k].trim(); });
       msg.textContent = `⏳ جارٍ تجهيز القاموس… ${Math.min(i + BATCH, words.length)} / ${words.length}`;
     }
-    await setDoc(doc(db, "bookPages", "dict"), { map, updated: serverTimestamp() });
+    await setDoc(doc(db, "bookPages", gid("dict")), { map, updated: serverTimestamp() });
     msg.innerHTML = `<div class="ok" style="padding:10px;border-radius:10px">${ic("check")} تم تجهيز القاموس: ${Object.keys(map).length} كلمة.</div>`;
   } catch (e) {
     msg.innerHTML = `<div class="error">تعذّر التجهيز: ${esc(e.message || e.code)}. تأكد من الإنترنت وحاول مرة ثانية.</div>`;
@@ -1088,18 +1115,18 @@ async function uploadNotes(files) {
       if (data.type !== "aj-notes" || !Array.isArray(data.pages)) throw new Error(file.name + " ليس ملف شرح الملازم");
       let k = 0;
       for (const pg of data.pages) {
-        await setDoc(doc(db, "bookPages", pg.id), { img: pg.img });
+        await setDoc(doc(db, "bookPages", gid(pg.id)), { img: pg.img });
         msg.textContent = `⏳ ${file.name}: جارٍ رفع الصفحات… ${++k} / ${data.pages.length}`;
       }
       for (const [u, list] of Object.entries(data.units)) {
         let all = list;
         // ملزمة إضافية (mode: "add"): تنضاف بجانب الشرح الموجود بدل ما تمسحه
         if (data.mode === "add") {
-          const old = await getDocFromServer(doc(db, "bookPages", "notes-u" + u)).catch(() => null);
+          const old = await getDocFromServer(doc(db, "bookPages", gid("notes-u" + u))).catch(() => null);
           const prev = old && old.exists() ? JSON.parse(old.data().data) : [];
           all = prev.filter(p => p.src !== data.src).concat(list);
         }
-        await setDoc(doc(db, "bookPages", "notes-u" + u), { data: JSON.stringify(all), updated: serverTimestamp() });
+        await setDoc(doc(db, "bookPages", gid("notes-u" + u)), { data: JSON.stringify(all), updated: serverTimestamp() });
       }
       pagesN += data.pages.length; unitsN += Object.keys(data.units).length;
     }
@@ -1116,10 +1143,10 @@ async function uploadBookPages(file) {
     if (!data.index || !Array.isArray(data.pages)) throw new Error("الملف ليس ملف صفحات الكتاب");
     let k = 0;
     for (const pg of data.pages) {
-      await setDoc(doc(db, "bookPages", pg.id), { unit: pg.unit, page: pg.page, img: pg.img, blocks: pg.blocks || [] });
+      await setDoc(doc(db, "bookPages", gid(pg.id)), { unit: pg.unit, page: pg.page, img: pg.img, blocks: pg.blocks || [] });
       msg.textContent = `⏳ جارٍ رفع الصفحات… ${++k} / ${data.pages.length}`;
     }
-    await setDoc(doc(db, "bookPages", "index"), { units: data.index });
+    await setDoc(doc(db, "bookPages", gid("index")), { units: data.index });
     msg.innerHTML = `<div class="ok" style="padding:10px;border-radius:10px">${ic("check")} تم رفع ${data.pages.length} صفحة.</div>`;
   } catch (e) {
     msg.innerHTML = `<div class="error">تعذّر الرفع: ${esc(e.message || e.code)}</div>`;
@@ -1136,13 +1163,14 @@ async function uploadUnits(file) {
     if (!Array.isArray(units) || !units.length) throw new Error("لم أجد UNITS في الملف");
     msg.textContent = "⏳ جارٍ الرفع…";
     for (const u of units) {
-      await setDoc(doc(db, "content", "unit-" + u.number), { number: u.number, data: JSON.stringify(u) });
+      await setDoc(doc(db, "content", gid("unit-" + u.number)), { number: u.number, data: JSON.stringify(u) });
     }
     // نعيد تحميل كل الوحدات (حتى لا تختفي الوحدات التي لم تكن في الملف)
     const snap = await getDocs(collection(db, "content"));
-    const all = snap.docs.map(d => JSON.parse(d.data().data)).sort((a, b) => a.number - b.number);
+    const mine = new RegExp("^" + gid("unit-") + "\\d+$");
+    const all = snap.docs.filter(d => mine.test(d.id)).map(d => JSON.parse(d.data().data)).sort((a, b) => a.number - b.number);
     EB.setUnits(all);
-    localStorage.setItem(CACHE_KEY, JSON.stringify(all));
+    localStorage.setItem(cacheKey(), JSON.stringify(all));
     msg.innerHTML = `<div class="ok" style="padding:10px;border-radius:10px">${ic("check")} تم رفع ${units.length} وحدات.</div>`;
   } catch (e) {
     msg.innerHTML = `<div class="error">تعذّر الرفع: ${esc(e.message || e.code)}</div>`;
