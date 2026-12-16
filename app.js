@@ -107,7 +107,7 @@ window.stateCard = stateCard;
 //  سجل المشاكل: كل خطأ يصير عند الطالب ينحفظ ويوصل للأستاذ (صفحة «المشاكل»)
 //  إذا الطالب بعده ما داخل، ينحفظ بالجهاز ويوصل أول ما يدخل
 // =====================================================
-const APP_V = "v42";
+const APP_V = "v44";
 const probSeen = new Set();
 function report(msg, kind = "error") {
   msg = String(msg || "").replace(/\s+/g, " ").trim().slice(0, 500);
@@ -131,6 +131,22 @@ addEventListener("error", e => {
   report((e.message || "خطأ") + (e.filename ? ` (${e.filename.split("/").pop()}:${e.lineno})` : ""));
 }, true);
 addEventListener("unhandledrejection", e => report(e.reason && (e.reason.code ? e.reason.code + " " : "") + (e.reason && e.reason.message || e.reason)));
+
+// مراقب «جارٍ التحميل…» داخل التطبيق: إذا بقيت شاشة تحميل أكثر من 25 ثانية
+// يطلع للطالب زر «حاول مرة ثانية» بدل الانتظار للأبد، ويوصل للأستاذ بلاغ بوين علق
+setInterval(() => {
+  document.querySelectorAll(".state.loading").forEach(el => {
+    if (el.id === "boot" || el.dataset.stuck) return;   // شاشة فتح التطبيق لها مراقب بـ index.html
+    if (!el.dataset.seen) { el.dataset.seen = Date.now(); return; }
+    if (Date.now() - el.dataset.seen < 25000) return;
+    el.dataset.stuck = "1";
+    const c = navigator.connection || {};
+    report(`علق على «${(el.textContent || "").trim()}» · ` +
+      (navigator.onLine === false ? "بدون إنترنت" : "متصل" + (c.effectiveType ? " " + c.effectiveType : "")), "shown");
+    el.insertAdjacentHTML("beforeend", `<p>التحميل طوّل. تأكد من الإنترنت.</p>
+      <button class="secondary" onclick="location.reload()">حاول مرة ثانية</button>`);
+  });
+}, 5000);
 
 // =====================================================
 //  النقاط (XP) وسلسلة الأيام والهدف اليومي — مثل تطبيقات تعلّم اللغات
@@ -1088,7 +1104,7 @@ async function aiCall(run) {
   if (!window.AJAI) return { err: "الذكاء الاصطناعي ما اشتغل. تأكد من الإنترنت وافتح التطبيق من جديد." };
   try {
     const u = EB.aiUse ? await EB.aiUse() : { ok: true };
-    if (!u.ok) return { err: "خلصت أسئلتك لليوم (50 سؤال). ترجع باجر إن شاء الله." };
+    if (!u.ok) return { err: u.err || "خلصت أسئلتك لليوم (50 سؤال). ترجع باجر إن شاء الله." };
     return { text: await run(), left: u.left };
   } catch (e) {
     console.error("AI", e);

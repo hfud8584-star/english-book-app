@@ -8,6 +8,19 @@ service cloud.firestore {
 
     function signedIn()  { return request.auth != null; }
     function isTeacher() { return signedIn() && exists(/databases/$(db)/documents/admins/$(request.auth.uid)); }
+    // حسابات الطلاب (اسم مستخدم + رقم سري) فقط، مو Google ولا غيره
+    function studentAccount() {
+      return signedIn() && request.auth.token.email is string
+        && request.auth.token.email.matches('.*@users[.]english-book[.]app$');
+    }
+    function me() { return get(/databases/$(db)/documents/users/$(request.auth.uid)).data; }
+    // يوم بغداد (UTC+3) من ساعة السيرفر، بصيغة 2026-12-16
+    function pad(n) { return (n < 10 ? "0" : "") + string(n); }
+    function today() {
+      return string((request.time + duration.value(3, "h")).year()) + "-"
+        + pad((request.time + duration.value(3, "h")).month()) + "-"
+        + pad((request.time + duration.value(3, "h")).day());
+    }
     function approved()  {
       return signedIn() &&
         get(/databases/$(db)/documents/users/$(request.auth.uid)).data.status == "approved";
@@ -22,14 +35,15 @@ service cloud.firestore {
     // الطلاب
     match /users/{uid} {
       allow read:   if isTeacher() || (signedIn() && request.auth.uid == uid);
-      // الطالب ينشئ طلبه فقط بحالة "pending"
-      allow create: if signedIn() && request.auth.uid == uid
-                    && request.resource.data.status == "pending";
-      // الطالب يعدّل تقدّمه فقط، ولا يستطيع تغيير حالته أو شعبته
-      // ولا يغيّر الجهاز المربوط بحسابه (يربطه أول مرة فقط، والأستاذ وحده يفكّ الربط)
-      allow update: if isTeacher() || (signedIn() && request.auth.uid == uid
-                    && request.resource.data.status == resource.data.status
-                    && request.resource.data.section == resource.data.section
+      // ينشأ فقط من «إضافة طالب» عند الأستاذ: حساب طالب، بحالة "pending"، وبهاي الحقول فقط
+      allow create: if studentAccount() && request.auth.uid == uid
+                    && request.resource.data.status == "pending"
+                    && request.resource.data.keys().hasOnly(["name", "section", "email", "status", "createdAt"]);
+      // الطالب يعدّل تقدّمه ووقت دخوله فقط. الاسم والشعبة والحالة مقفولة
+      // والجهاز يربطه أول مرة فقط، والأستاذ وحده يفكّ الربط
+      allow update: if isTeacher() || (studentAccount() && request.auth.uid == uid
+                    && request.resource.data.diff(resource.data).affectedKeys()
+                         .hasOnly(["progress", "lastSeen", "lastLogin", "device"])
                     && (!("device" in resource.data)
                         || request.resource.data.device == resource.data.device));
       allow delete: if isTeacher();
@@ -88,16 +102,29 @@ service cloud.firestore {
     match /results/{resultId} {
       allow read:   if isTeacher()
                     || (signedIn() && resource.data.userId == request.auth.uid);
-      allow create: if approved() && request.resource.data.userId == request.auth.uid;
+      // الدرجة تنقبل فقط إذا الاسم والشعبة مالته هو، والدرجة منطقية
+      allow create: if approved() && request.resource.data.userId == request.auth.uid
+                    && request.resource.data.name == me().name
+                    && request.resource.data.section == me().section
+                    && request.resource.data.score is int && request.resource.data.total is int
+                    && request.resource.data.total > 0 && request.resource.data.total <= 300
+                    && request.resource.data.score >= 0
+                    && request.resource.data.score <= request.resource.data.total
+                    && request.resource.data.percent is number
+                    && request.resource.data.percent >= 0 && request.resource.data.percent <= 100
+                    && request.resource.data.at == request.time;
       allow update, delete: if isTeacher();
     }
 
     // الذكاء الاصطناعي: عدّاد يومي لكل طالب (مستند لكل يوم)، حد أقصى 50
     match /aiUsage/{id} {
       allow read:   if isTeacher() || (signedIn() && id.matches(request.auth.uid + "_.*"));
-      allow create: if signedIn() && id.matches(request.auth.uid + "_.*") && request.resource.data.n == 1;
-      allow update: if signedIn() && id.matches(request.auth.uid + "_.*")
-                    && request.resource.data.n == resource.data.n + 1 && request.resource.data.n <= 50;
+      // اليوم من ساعة السيرفر، فتغيير ساعة الجهاز ما يزيد الأسئلة
+      allow create: if approved() && id == request.auth.uid + "_" + today()
+                    && request.resource.data.n == 1 && request.resource.data.day == today();
+      allow update: if approved() && id == request.auth.uid + "_" + today()
+                    && request.resource.data.n == resource.data.n + 1 && request.resource.data.n <= 50
+                    && request.resource.data.day == today();
       allow delete: if isTeacher();
     }
 
@@ -114,8 +141,10 @@ service cloud.firestore {
 
     // مشاكل الطلاب: كل طالب يرسل مشاكله فقط، والأستاذ يقرأها ويحذفها بعد الحل
     match /problems/{id} {
-      allow create: if signedIn() && request.resource.data.uid == request.auth.uid
-                    && request.resource.data.msg is string && request.resource.data.msg.size() <= 600;
+      // فقط أصحاب الحسابات المقبولين (والأستاذ) يرسلون مشاكل
+      allow create: if (approved() || isTeacher()) && request.resource.data.uid == request.auth.uid
+                    && request.resource.data.msg is string && request.resource.data.msg.size() <= 600
+                    && request.resource.data.keys().hasOnly(["uid", "name", "section", "msg", "kind", "where", "v", "device", "when", "at"]);
       allow read, update, delete: if isTeacher();
     }
   }
