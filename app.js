@@ -15,6 +15,8 @@ let UNITS = [];
 // progress.known[الكلمة]    = true إذا قال الطالب إنه يعرفها
 // يُحفظ على الجهاز، ويُرسل أيضاً إلى حساب الطالب ليراه الأستاذ
 const SAVE_KEY = "english-book-progress";
+// ملفات «تدريب» و«من الحياة»: السادس بمجلده القديم، وباقي الصفوف بمجلد g<رقم>/
+const gradeDir = () => { const g = window.EB && EB.grade ? EB.grade() : 6; return g === 6 ? "" : `g${g}/`; };
 let progress = JSON.parse(localStorage.getItem(SAVE_KEY) || '{"quiz":{},"known":{}}');
 function save() {
   localStorage.setItem(SAVE_KEY, JSON.stringify(progress));
@@ -107,7 +109,7 @@ window.stateCard = stateCard;
 //  سجل المشاكل: كل خطأ يصير عند الطالب ينحفظ ويوصل للأستاذ (صفحة «المشاكل»)
 //  إذا الطالب بعده ما داخل، ينحفظ بالجهاز ويوصل أول ما يدخل
 // =====================================================
-const APP_V = "v44";
+const APP_V = "v46";
 const probSeen = new Set();
 function report(msg, kind = "error") {
   msg = String(msg || "").replace(/\s+/g, " ").trim().slice(0, 500);
@@ -395,7 +397,7 @@ function showHome() {
     <div class="card aj-banner">
       <div class="ajb-txt">
         <span class="ajb-logo">AJ ENGLISH</span>
-        <b>للصف السادس الإعدادي</b>
+        <b>للصف ${(EB.GRADES && EB.GRADES[EB.grade()]) || "السادس الإعدادي"}</b>
         <span class="ajb-line"></span>
         <span class="t-name">الأستاذ أحمد العلي</span>
         <small>Your Success… Our Mission</small>
@@ -653,7 +655,7 @@ function showUnit(u, tab) {
 const lifeCache = {};
 async function loadLife(n) {
   if (lifeCache[n]) return lifeCache[n];
-  const r = await fetch(`life/u${n}.json?v=${APP_V}`);
+  const r = await fetch(`life/${gradeDir()}u${n}.json?v=${APP_V}`);
   if (!r.ok) throw new Error(r.status === 404 ? "none" : "net");
   return (lifeCache[n] = await r.json());
 }
@@ -781,7 +783,7 @@ function openRoleplay(u, sc) {
 const practiceCache = {};
 async function loadPractice(n) {
   if (practiceCache[n]) return practiceCache[n];
-  const r = await fetch(`practice/u${n}.json?v=${APP_V}`);
+  const r = await fetch(`practice/${gradeDir()}u${n}.json?v=${APP_V}`);
   if (!r.ok) throw new Error(r.status === 404 ? "none" : "net");
   return (practiceCache[n] = await r.json());
 }
@@ -2006,6 +2008,7 @@ const EB = window.EB = {
   saveFile, htmlPdf,
   setPage, bar, pct, showHome,
   setUnits(list) { UNITS = list; },
+  resetGradeCache() { bookDict = null; bookDictP = null; bookIndex = null; },
   getUnits() { return UNITS; },
   // يدمج تقدّم الطالب المحفوظ في حسابه مع المحفوظ على الجهاز (يأخذ الأفضل)
   loadProgress(remote) {
