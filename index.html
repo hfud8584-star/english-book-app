@@ -912,7 +912,20 @@ html.dark .ntext summary{color:#8fd19e}
     addEventListener("unhandledrejection", e => __bootErr.push(String(e.reason && (e.reason.code || e.reason.message) || e.reason)));
     setTimeout(function () {
       if (!document.getElementById("boot")) return;
-      try { var q = JSON.parse(localStorage.getItem("probQ") || "[]"); q.push({ msg: "التطبيق علق على التحميل: " + __bootErr.slice(-3).join(" · "), kind: "boot", where: "", t: Date.now() }); localStorage.setItem("probQ", JSON.stringify(q.slice(-20))); } catch (x) {}
+      // البلاغ يوصل للأستاذ بتفاصيل كاملة: وين وگف، شنو الخطأ، وحالة الإنترنت
+      try {
+        var c = navigator.connection || {}, fbFiles = 0;
+        try { fbFiles = performance.getEntriesByType("resource").filter(function (r) { return /firebasejs/.test(r.name) && r.responseEnd > 0; }).length; } catch (x) {}
+        var info = [
+          typeof APP_V === "undefined" ? "المرحلة: app.js ما تحمّل" : fbFiles < 3 ? "المرحلة: مكتبة Firebase (" + fbFiles + " من 3 ملفات)" : "المرحلة: تسجيل الدخول (Firebase ما رد)",
+          __bootErr.length ? "الخطأ: " + __bootErr.slice(-3).join(" · ") : "ما صار خطأ (بطء أو انقطاع)",
+          navigator.onLine === false ? "بدون إنترنت" : "متصل" + (c.effectiveType ? " " + c.effectiveType : ""),
+          "نسخة محفوظة: " + (navigator.serviceWorker && navigator.serviceWorker.controller ? "نعم" : "لا")
+        ].join(" · ");
+        var q = JSON.parse(localStorage.getItem("probQ") || "[]");
+        q.push({ msg: "التطبيق علق على التحميل · " + info, kind: "boot", where: "فتح التطبيق", t: Date.now(), v: typeof APP_V === "undefined" ? "" : APP_V });
+        localStorage.setItem("probQ", JSON.stringify(q.slice(-20)));
+      } catch (x) {}
       var ua = navigator.userAgent, inApp = /FBAN|FBAV|Instagram|Telegram|wv\)|HeyTap|OppoBrowser|RealmeBrowser|HeytapBrowser/i.test(ua);
       var e = __bootErr.slice(-3).join(" · ").replace(/[<>&]/g, "");
       document.getElementById("app").innerHTML =

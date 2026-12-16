@@ -88,18 +88,26 @@ onAuthStateChanged(auth, async user => {
 
   screen(stateCard("loading", "جارٍ التحقق…"));
 
-  // هل هذا الأستاذ؟
-  try {
-    const admin = await getDoc(doc(db, "admins", user.uid));
-    if (admin.exists()) {
-      teacherBtn.style.display = "";
-      return enterBook(user, null);
-    }
-  } catch (e) { /* ليس أستاذاً أو لا يوجد إنترنت */ }
+  // هل هذا الأستاذ؟ (null = ما عرفنا لأن ماكو إنترنت)
+  let isAdmin = null;
+  try { isAdmin = (await getDoc(doc(db, "admins", user.uid))).exists(); } catch (e) {}
+  if (isAdmin) {
+    teacherBtn.style.display = "";
+    return enterBook(user, null);
+  }
+
+  // الطلاب يدخلون باسم مستخدم ورقم سري فقط. أي حساب ثاني (Google أو غيره) مو الأستاذ يطلع فوراً
+  if (!String(user.email || "").endsWith(STUDENT_DOMAIN)) {
+    if (isAdmin === null)
+      return showMessage(ic("alert", 40), "تعذّر التحقق من الحساب. تأكد من الإنترنت ثم أعد فتح التطبيق.", user);
+    localStorage.removeItem(CACHE_KEY);
+    await signOut(auth).catch(() => {});
+    return showLogin("هذا الحساب غير مسموح. الطلاب يدخلون باسم المستخدم والرقم السري اللي أعطاهم الأستاذ.");
+  }
 
   // طالب: نراقب حالته، فإذا قبله الأستاذ يدخل فوراً دون إعادة فتح التطبيق
   stopWatching = onSnapshot(doc(db, "users", user.uid), snap => {
-    if (!snap.exists()) return showRegister(user);
+    if (!snap.exists()) return showMessage(ic("lock", 40), "حسابك غير مكتمل. راجع الأستاذ حتى يضيفك.", user);
     const d = snap.data();
     // ربط الحساب بالجهاز
     if (!d.device) {
@@ -124,14 +132,14 @@ onAuthStateChanged(auth, async user => {
 // =====================================================
 //  الشاشات
 // =====================================================
-function showLogin() {
+function showLogin(note) {
   screen(`
     <div class="card center">
       <div class="ayah" style="font-family:'Amiri','Traditional Arabic','Times New Roman',serif;font-size:19px;line-height:1.9;color:#7a5a12;margin:-2px 0 12px;padding-bottom:10px;border-bottom:1px solid rgba(122,90,18,.18)">
         ﴿ يَرْفَعِ اللَّهُ الَّذِينَ آمَنُوا مِنكُمْ وَالَّذِينَ أُوتُوا الْعِلْمَ دَرَجَاتٍ ﴾
         <div style="font-family:inherit;font-size:12px;color:#9a8a6a;margin-top:2px">سورة المجادلة: 11</div>
       </div>
-      <img class="logo big-logo" src="icon-192.png" alt="AJ English" style="display:block">
+      <img class="logo big-logo" id="logo" src="icon-192.png" alt="AJ English" style="display:block">
       <h2 style="font-size:24px;margin-bottom:2px">AJ English</h2>
       <p class="muted" style="font-size:12px;margin-top:-6px">تصميم الأستاذ أحمد العلي</p>
       <p class="muted">ادخل باسم المستخدم والرقم السري اللي أعطاك إياهم الأستاذ.</p>
@@ -142,7 +150,7 @@ function showLogin() {
       <input class="field en" id="pass" dir="ltr" type="password" autocomplete="current-password" maxlength="60">
       <button class="primary" id="login">دخول</button>
       <p class="muted" style="font-size:13px">نسيت الرقم السري؟ راجع الأستاذ.</p>
-      <button class="secondary" id="google" style="font-size:12px;margin-top:18px">دخول الأستاذ بحساب Google</button>
+      <button class="secondary" id="google" style="font-size:12px;margin-top:18px;display:none">دخول الأستاذ بحساب Google</button>
       <p id="err"></p>
     </div>`);
 
@@ -174,6 +182,13 @@ function showLogin() {
     try { await signInWithEmailAndPassword(auth, toEmail(v.u), v.p); } catch (e) { fail(e); }
   };
   app.querySelector("#pass").onkeydown = e => { if (e.key === "Enter") app.querySelector("#login").click(); };
+  if (note) err(note);
+  // 5 ضغطات على الشعار خلال 3 ثواني تظهر زر دخول الأستاذ
+  let taps = [];
+  app.querySelector("#logo").onclick = () => {
+    taps = taps.filter(t => Date.now() - t < 3000).concat(Date.now());
+    if (taps.length >= 5) app.querySelector("#google").style.display = "";
+  };
   app.querySelector("#google").onclick = async () => {
     const provider = new GoogleAuthProvider();
     try {
@@ -592,12 +607,14 @@ EB.loadBookIndex = async () => {
 const AI_DAILY = 50;
 EB.aiUse = async () => {
   if (!EB.me || EB.me.teacher) return { ok: true, left: Infinity };
-  const day = new Date().toLocaleDateString("en-CA");
+  // يوم بغداد (UTC+3). القواعد تقارنه بوقت السيرفر، فتغيير ساعة الجهاز ما يفيد
+  const day = new Date(Date.now() + 3 * 3600000).toISOString().slice(0, 10);
   const ref = doc(db, "aiUsage", EB.me.uid + "_" + day);
   const d = await getDoc(ref);
   const n = d.exists() ? d.data().n || 0 : 0;
   if (n >= AI_DAILY) return { ok: false, left: 0 };
-  await setDoc(ref, { n: n + 1, uid: EB.me.uid, day });
+  try { await setDoc(ref, { n: n + 1, uid: EB.me.uid, day }); }
+  catch (e) { if (e.code === "permission-denied") return { ok: false, left: 0, err: "تأكد من تاريخ ووقت الجهاز" }; throw e; }
   return { ok: true, left: AI_DAILY - n - 1 };
 };
 
