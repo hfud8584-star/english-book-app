@@ -107,7 +107,7 @@ window.stateCard = stateCard;
 //  سجل المشاكل: كل خطأ يصير عند الطالب ينحفظ ويوصل للأستاذ (صفحة «المشاكل»)
 //  إذا الطالب بعده ما داخل، ينحفظ بالجهاز ويوصل أول ما يدخل
 // =====================================================
-const APP_V = "v41";
+const APP_V = "v42";
 const probSeen = new Set();
 function report(msg, kind = "error") {
   msg = String(msg || "").replace(/\s+/g, " ").trim().slice(0, 500);
@@ -384,7 +384,7 @@ function showHome() {
         <span class="t-name">الأستاذ أحمد العلي</span>
         <small>Your Success… Our Mission</small>
       </div>
-      <img src="teacher.jpg" alt="الأستاذ أحمد العلي">
+      <img class="ajb-logo-img" src="icon-512.png" alt="">
     </div>
     <div id="ann"></div>
     <div id="tasks"></div>
