@@ -3,7 +3,7 @@
 //  مهم: كلما عدّلت ملفات التطبيق غيّر رقم النسخة (v3 → v4) ليصل التحديث للطلاب
 //  (محتوى الكتاب لا يحتاج ذلك؛ يأتي من Firebase)
 // =====================================================
-const VERSION = "english-book-v46";
+const VERSION = "english-book-v47";
 const FILES = ["./", "index.html", "sullam.html", "app.js", "auth.js", "ai.js", "classroom.js", "firebase-config.js",
                "manifest.json", "icon-192.png", "icon-512.png"];
 
