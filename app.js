@@ -49,6 +49,7 @@ function totalPercent() {
 
 // ---------- الأيقونات (رسومات بسيطة بدل الإيموجي) ----------
 const ICON_PATHS = {
+  mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
   volume: '<path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>',
   stop:   '<rect x="6" y="6" width="12" height="12" rx="2"/>',
   book:   '<path d="M2 5.5A2.5 2.5 0 0 1 4.5 3H11v17H4.5A2.5 2.5 0 0 0 2 22.5z"/><path d="M22 5.5A2.5 2.5 0 0 0 19.5 3H13v17h6.5a2.5 2.5 0 0 1 2.5 2.5z"/>',
@@ -109,7 +110,7 @@ window.stateCard = stateCard;
 //  سجل المشاكل: كل خطأ يصير عند الطالب ينحفظ ويوصل للأستاذ (صفحة «المشاكل»)
 //  إذا الطالب بعده ما داخل، ينحفظ بالجهاز ويوصل أول ما يدخل
 // =====================================================
-const APP_V = "v46";
+const APP_V = "v47";
 const probSeen = new Set();
 function report(msg, kind = "error") {
   msg = String(msg || "").replace(/\s+/g, " ").trim().slice(0, 500);
@@ -296,7 +297,85 @@ function speak(text, btn) {
   }, 400);
 }
 // يتوقف الصوت إذا خرج الطالب من التطبيق أو أغلق الشاشة
-document.addEventListener("visibilitychange", () => { if (document.hidden) stopSpeak(); });
+document.addEventListener("visibilitychange", () => { if (document.hidden) { stopSpeak(); stopListen(); } });
+// =====================================================
+//  الفظ أنت: الطالب يلفظ الكلمة والتطبيق ينطيه درجة وضوح لفظه
+//  يستعمل التعرّف على الصوت الموجود بالمتصفح (مجاني، ولا نحفظ أي تسجيل)
+//  الدرجة = هل انفهمت الكلمة من لفظه، مو تحليل لكل صوت
+// =====================================================
+const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+let recog = null;
+function stopListen() { if (recog) { const r = recog; recog = null; try { r.abort(); } catch (e) {} r.cleanup && r.cleanup(); } }
+// كلمات تنلفظ نفس الشي وتنكتب مختلف: ما نحاسب الطالب عليها
+const SAME_SOUND = ["see sea", "two to too", "four for", "one won", "right write", "know no", "our hour", "buy by bye", "their there they're",
+  "here hear", "week weak", "meet meat", "son sun", "eight ate", "wear where", "whether weather", "piece peace", "break brake", "whole hole",
+  "new knew", "road rode", "sail sale", "tail tale", "wait weight", "way weigh", "through threw", "blue blew", "red read", "be bee",
+  "mail male", "plane plain", "principal principle", "site sight cite", "flour flower", "war wore", "wood would", "steel steal", "stair stare",
+  "fair fare", "pair pear", "bored board", "allowed aloud", "scene seen", "waste waist", "past passed", "role roll", "cell sell", "sent cent scent"];
+const NUMS = { 0: "zero", 1: "one", 2: "two", 3: "three", 4: "four", 5: "five", 6: "six", 7: "seven", 8: "eight", 9: "nine", 10: "ten" };
+function sndWord(w) {
+  w = NUMS[w] || w;
+  const g = SAME_SOUND.find(x => x.split(" ").includes(w));
+  if (g) return g.split(" ")[0];
+  // الإملاء البريطاني والأمريكي سوا
+  return w.replace(/isation/, "ization").replace(/is(e|ed|es|ing)$/, "iz$1").replace(/our(s|ed|ing|ite|ful)?$/, "or$1").replace(/tre(s)?$/, "ter$1").replace(/ll(ed|ing|er)$/, "l$1");
+}
+const sndNorm = t => String(t || "").toLowerCase().replace(/[’‘`]/g, "'").replace(/\(.*?\)/g, " ").replace(/&/g, " and ").replace(/[^a-z0-9' ]+/g, " ")
+  .split(/\s+/).filter(Boolean).map(sndWord).join(" ");
+function editDist(a, b) {
+  let row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    let prev = row[0]; row[0] = i;
+    for (let j = 1; j <= b.length; j++) {
+      const t = row[j];
+      row[j] = Math.min(row[j] + 1, row[j - 1] + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1));
+      prev = t;
+    }
+  }
+  return row[b.length];
+}
+// أول احتمال مطابق = 100، احتمال بعده = 85، وغيرها حسب القرب (لحد 70)
+function scoreSay(target, alts) {
+  const t = sndNorm(target), tt = t.replace(/ /g, "");
+  let score = 0;
+  alts.forEach((a, i) => {
+    const s = sndNorm(a), ss = s.replace(/ /g, "");
+    const hit = ss === tt || (" " + s + " ").includes(" " + t + " ");
+    const v = hit ? (i === 0 ? 100 : 85) : Math.round(70 * Math.max(0, 1 - editDist(ss, tt) / Math.max(ss.length, tt.length, 1)));
+    if (v > score) score = v;
+  });
+  return { score, said: alts[0] || "" };
+}
+function sayCheck(target, btn, out) {
+  const show = html => { out.hidden = false; out.innerHTML = html; };
+  if (recog && recog.btn === btn) { try { recog.stop(); } catch (e) {} return; }   // ضغطة ثانية = خلصت
+  stopListen(); stopSpeak();
+  if (!SpeechRec) { show(`<div class="say-msg">التسجيل ما يشتغل بهذا المتصفح. افتح التطبيق من Chrome.</div>`); return; }
+  const r = new SpeechRec(), label = btn.innerHTML;
+  let over = false;
+  r.btn = btn; r.lang = "en-US"; r.interimResults = false; r.maxAlternatives = 5;
+  const limit = setTimeout(() => { try { r.stop(); } catch (e) {} }, 7000);
+  r.cleanup = () => { clearTimeout(limit); btn.classList.remove("rec"); btn.innerHTML = label; if (!over) { over = true; out.hidden = true; } };
+  const end = html => { if (over) return; over = true; if (recog === r) recog = null; r.cleanup(); show(html); };
+  r.onresult = e => {
+    const alts = [...e.results[0]].map(a => a.transcript.trim()).filter(Boolean);
+    if (!alts.length) return;
+    const { score, said } = scoreSay(target, alts);
+    const [cls, msg] = score >= 85 ? ["ok", "ممتاز! لفظك واضح"] : score >= 50 ? ["mid", "قريب، اسمعها ببطء وعيد"] : ["no", "اسمعها مرة ثانية وعيد"];
+    end(`<div class="say-res ${cls}"><b class="say-pct">${pct(score)}</b><div><b>${msg}</b>
+      ${score < 100 && said ? `<div class="say-said">سمعت: <bdi class="en">${esc(said)}</bdi></div>` : ""}</div></div>`);
+  };
+  r.onerror = e => {
+    if (e.error === "aborted") return;
+    end(`<div class="say-msg">${{ "not-allowed": "اسمح للتطبيق باستعمال المايكروفون من إعدادات المتصفح.", "service-not-allowed": "التسجيل ما يشتغل هنا. افتح التطبيق من Chrome.",
+      "audio-capture": "ما لكينا مايكروفون بالجهاز.", "network": "التسجيل يحتاج إنترنت.", "language-not-supported": "الإنكليزي غير مدعوم للتسجيل بهذا الجهاز." }[e.error] || "ما سمعت صوتك. قرّب التلفون وعيد."}</div>`);
+  };
+  r.onend = () => end(`<div class="say-msg">ما سمعت صوتك. قرّب التلفون وعيد.</div>`);
+  recog = r;
+  btn.classList.add("rec"); btn.innerHTML = ic("mic") + (btn.dataset.short ? "" : " احچي…");
+  out.hidden = true;
+  try { r.start(); } catch (e) { end(`<div class="say-msg">ما كدرنا نشغّل المايكروفون. عيد المحاولة.</div>`); }
+}
 // النسبة المئوية تُكتب من اليسار حتى تظهر 50% وليس %50
 function pct(n) { return `<bdi dir="ltr">${n}%</bdi>`; }
 // دائرة التقدّم
@@ -1245,12 +1324,14 @@ function showReading(u, content) {
 function showWords(u, content) {
   u.words.forEach(w => {
     const div = document.createElement("div");
-    div.className = "card row";
+    div.className = "card row word-row";
     div.innerHTML = `
       <button class="speak" title="استمع">${ic("volume")}</button>
+      <button class="speak say-me" data-short="1" title="الفظ الكلمة" aria-label="الفظ الكلمة">${ic("mic")}</button>
       <div class="en" style="flex:1"><b>${w.en}</b> ${progress.known[w.en] ? `<span class="known">${ic("check")}</span>` : ""}</div>
-      <div class="muted">${w.ar}</div>`;
-    div.querySelector(".speak").onclick = e => speak(w.en, e.currentTarget);
+      <div class="muted">${w.ar}</div><div class="say-out" aria-live="polite" hidden></div>`;
+    div.querySelector(".speak").onclick = e => { stopListen(); speak(w.en, e.currentTarget); };
+    div.querySelector(".say-me").onclick = e => sayCheck(w.en, e.currentTarget, div.querySelector(".say-out"));
     content.appendChild(div);
   });
 }
@@ -1613,7 +1694,7 @@ function speechText(t) {
   return w.join(" ").replace(/\s+([,.;:!?])/g, "$1").trim();
 }
 function sayOnce(text, rate) {
-  stopSpeak();
+  stopListen(); stopSpeak();
   const s = utter(text, rate || 0.85);
   speechSynthesis.speak(s);
 }
@@ -1666,7 +1747,7 @@ async function translate(text) {
   try { localStorage.setItem(TR_KEY, JSON.stringify(trCache)); } catch (e) {}
   return ar;
 }
-function closeReader() { const el = document.getElementById("reader"); if (el) el.remove(); }
+function closeReader() { stopListen(); const el = document.getElementById("reader"); if (el) el.remove(); }
 function openReader(text, hot) {
   closeReader();
   const el = document.createElement("div");
@@ -1700,7 +1781,9 @@ function openReader(text, hot) {
     box.hidden = false;
     box.innerHTML = `<div class="wb-en en">${word}</div><div class="wb-ar">…</div>
       <div class="wb-btns"><button class="secondary" data-r="0.8">${ic("volume")} أعد</button>
-      <button class="secondary" data-r="0.45">🐢 ببطء</button></div>`;
+      <button class="secondary" data-r="0.45">🐢 ببطء</button>
+      <button class="secondary say-me">${ic("mic")} الفظ</button></div><div class="say-out" aria-live="polite" hidden></div>`;
+    box.querySelector(".say-me").onclick = e => sayCheck(word, e.currentTarget, box.querySelector(".say-out"));
     box.querySelectorAll("[data-r]").forEach(b => b.onclick = () => sayOnce(word, +b.dataset.r));
     try { box.querySelector(".wb-ar").textContent = await translate(word); }
     catch (e) { box.querySelector(".wb-ar").textContent = "الترجمة تحتاج إنترنت."; }
