@@ -758,6 +758,8 @@ async function showStats(students) {
   app.innerHTML = stateCard("loading", "جارٍ التحميل…");
   const units = EB.getUnits();
   const exams = await getDocs(query(collection(db, "results"), where("kind", "==", "exam"))).then(q => q.docs.map(d => d.data())).catch(() => []);
+  const focus = (await getDocs(query(collection(db, "results"), where("kind", "==", "focus"))).then(q => q.docs.map(d => d.data())).catch(() => []))
+    .filter(r => students.some(s => s.id === r.userId)).sort((a, b) => (b.at?.seconds || 0) - (a.at?.seconds || 0)).slice(0, 20);
   const week = Date.now() / 1000 - 7 * 86400;
   const st = students.filter(s => s.status === "approved").map(s => {
     const ex = exams.filter(e => e.userId === s.id);
@@ -783,6 +785,10 @@ async function showStats(students) {
       <div class="title-row"><b>${esc(s.name)} <span class="muted">· ${esc(s.section)}</span></b><span class="pct en">${s.pc}%</span></div>
       <div class="pmeta"><span>آخر دخول: <b>${ago(s.seen)}</b></span><span>النقاط: <b class="en">${s.xp}</b></span></div></div>`).join("")
       : `<div class="muted center" style="padding:12px">كل الطلاب بخير 👏</div>`}</div>
+    ${focus.length ? `<div class="sect-h"><h2>آخر الامتحانات المركّزة</h2></div>
+    <div class="card plist">${focus.map(r => `<div class="prow" style="display:block">
+      <div class="title-row"><b>${esc(r.name)} <span class="muted">· ${esc(r.section)}</span></b><span class="pct en">${Number(r.percent) || 0}%</span></div>
+      <div class="pmeta"><span>${esc(r.title || "الامتحان المركّز")}</span><span>صح <bdi>${Number(r.score) || 0}</bdi> من <bdi>${Number(r.total) || 0}</bdi></span><span>${ago(r.at?.seconds || 0)}</span></div></div>`).join("")}</div>` : ""}
     <div class="sect-h"><h2>الأوائل</h2></div>
     <div class="card plist">${st.slice().sort((a, b) => b.pc - a.pc || b.xp - a.xp).slice(0, 10).map((s, i) => `<div class="prow">
       <span class="unum">${i + 1}</span><div class="pmid"><div class="title-row"><b>${esc(s.name)} <span class="muted">· ${esc(s.section)}</span></b><span class="pct en">${s.pc}%</span></div>

@@ -110,7 +110,7 @@ window.stateCard = stateCard;
 //  سجل المشاكل: كل خطأ يصير عند الطالب ينحفظ ويوصل للأستاذ (صفحة «المشاكل»)
 //  إذا الطالب بعده ما داخل، ينحفظ بالجهاز ويوصل أول ما يدخل
 // =====================================================
-const APP_V = "v47";
+const APP_V = "v48";
 const probSeen = new Set();
 function report(msg, kind = "error") {
   msg = String(msg || "").replace(/\s+/g, " ").trim().slice(0, 500);
@@ -485,6 +485,9 @@ function showHome() {
     </div>
     <div id="ann"></div>
     <div id="tasks"></div>
+    <div id="mist"></div>
+    <div class="ftiles"><button class="card" id="fRev"><span class="qi">${ic("target", 24)}</span><b>المراجعة المركّزة</b><small>أهم شي بالوحدة بنص ساعة</small></button>
+      <button class="card" id="fEx"><span class="qi">${ic("exam", 24)}</span><b>الامتحان المركّز</b><small>المتكرر بالوزاري وأخطاؤك</small></button></div>
     <div class="card hero home-hero">
       <div class="hero-row">
         <div style="flex:1;min-width:0">
@@ -542,6 +545,9 @@ function showHome() {
     if (!u.locked) t.onclick = () => showUnit(u, "book");
     grid.appendChild(t);
   });
+  mistakesCard(document.getElementById("mist"));
+  document.getElementById("fRev").onclick = () => showFocusReview(current && current.number);
+  document.getElementById("fEx").onclick = () => showFocusExam();
   showInstallButton();
   loadHomeExtras();
 }
@@ -614,6 +620,8 @@ function startExam() {
 function runTest({ title, questions, kind, hwId, minutes, back }) {
   setPage(title.length > 22 ? title.slice(0, 22) + "…" : title, "home", () => { if (!submitted && answers.some(a => a !== null) && !confirm("تطلع بدون تسليم؟ راح تضيع إجاباتك.")) return; clearInterval(tm); back(); });
   const answers = questions.map(() => null);
+  const isOk = (q, a) => a !== null && (q.options ? a === q.answer : q.t.some(x => normAns(x) === normAns(a)) || (q.p ? wizCorrect({ a: q.t, p: q.p }, a) : false));
+  const rightOf = q => q.options ? q.options[q.answer] : q.t[0];
   let i = 0, submitted = false, tm = null;
   const end = minutes ? Date.now() + minutes * 60000 : 0;
   const draw = () => {
@@ -623,13 +631,23 @@ function runTest({ title, questions, kind, hwId, minutes, back }) {
         <div class="title-row"><span class="muted">السؤال <bdi>${i + 1}</bdi> من <bdi>${questions.length}</bdi>${q.unit ? ` · <span class="en">Unit ${q.unit}</span>` : ""}</span>
           ${end ? `<span class="timer en" id="tmr">${ic("clock")} ${String(left / 60 | 0).padStart(2, "0")}:${String(left % 60).padStart(2, "0")}</span>` : ""}</div>
         ${bar(answers.filter(a => a !== null).length / questions.length * 100)}
-        <h3 class="en"></h3><div id="opts"></div></div>
+        ${q.sc ? `<button class="secondary" id="tPlay" data-label="استمع">${ic("volume")} استمع</button>` : ""}
+        <h3 class="en"></h3>${q.box ? `<div class="ex-box en">${esc(q.box)}</div>` : ""}<div id="opts"></div></div>
       <div class="qnav">${questions.map((_, k) => `<button class="${k === i ? "cur" : ""} ${answers[k] !== null ? "ans" : ""}" data-k="${k}">${k + 1}</button>`).join("")}</div>
       <div class="row2"><button class="secondary" id="prev" ${i ? "" : "disabled"}>السابق</button>
         ${i < questions.length - 1 ? `<button class="primary" id="next">التالي</button>` : `<button class="primary" id="sub">تسليم</button>`}</div>
       ${i < questions.length - 1 ? `<button class="secondary" id="sub">تسليم الآن</button>` : ""}`;
     app.querySelector("h3").textContent = q.q;
-    q.options.forEach((o, k) => {
+    if (q.sc) app.querySelector("#tPlay").onclick = e => speak(q.sc, e.currentTarget);
+    if (!q.options) {
+      const inp = document.createElement("input");
+      inp.className = "field en"; inp.dir = "ltr"; inp.autocomplete = "off"; inp.spellcheck = false; inp.setAttribute("autocapitalize", "off");
+      inp.placeholder = "اكتب الجواب…"; inp.setAttribute("aria-label", "جوابك"); inp.value = answers[i] || "";
+      inp.oninput = () => { answers[i] = inp.value.trim() || null; app.querySelector(`[data-k="${i}"]`).classList.toggle("ans", answers[i] !== null); };
+      inp.onkeydown = e => { if (e.key === "Enter" && i < questions.length - 1) { i++; draw(); } };
+      app.querySelector("#opts").appendChild(inp);
+    }
+    (q.options || []).forEach((o, k) => {
       const b = document.createElement("button");
       b.className = "option" + (answers[i] === k ? " picked" : "");
       b.innerHTML = `<span class="letter">${"ABCD"[k] || k + 1}</span><span class="opt-t"></span>`;
@@ -648,7 +666,9 @@ function runTest({ title, questions, kind, hwId, minutes, back }) {
   };
   async function finish() {
     if (submitted) return; submitted = true; clearInterval(tm);
-    const score = questions.filter((q, k) => answers[k] === q.answer).length;
+    const score = questions.filter((q, k) => isOk(q, answers[k])).length;
+    // المتروك بدون جواب ما ينحسب غلط، بس اللي جاوبه غلط ينضاف لدفتر أخطائي
+    questions.forEach((q, k) => { if (answers[k] !== null && !isOk(q, answers[k])) addMistake({ q: q.q, o: q.options, a: q.answer, t: q.t, p: q.p, sc: q.sc, box: q.box, src: q.src || (kind === "hw" ? "واجب" : "الامتحان الشامل"), u: q.unit }); });
     const percent = Math.round(score / questions.length * 100);
     addXP(score * 2 + (percent >= 50 ? XP.lessonDone : 0));
     if (percent >= 50) { confetti(); sfx("win"); }
@@ -657,11 +677,11 @@ function runTest({ title, questions, kind, hwId, minutes, back }) {
         <div class="muted">صح <bdi>${score}</bdi> من <bdi>${questions.length}</bdi></div>
         <div class="muted" id="sv" style="margin-top:6px">⏳ جارٍ إرسال الدرجة للأستاذ…</div></div>
       <h2>مراجعة الإجابات</h2>
-      ${questions.map((q, k) => { const ok = answers[k] === q.answer; return `<div class="card en rv ${ok ? "ok" : "no"}">
+      ${questions.map((q, k) => { const ok = isOk(q, answers[k]); return `<div class="card en rv ${ok ? "ok" : "no"}">
         <div>${esc(q.q)}</div>
-        ${ok ? `<b style="color:var(--good)">${ic("check")} ${esc(q.options[q.answer])}</b>` :
-          `<div style="color:var(--bad)">${ic("x")} ${answers[k] === null ? "بدون جواب" : esc(q.options[answers[k]])}</div>
-           <b style="color:var(--good)">${ic("check")} ${esc(q.options[q.answer])}</b>`}</div>`; }).join("")}
+        ${ok ? `<b style="color:var(--good)">${ic("check")} ${esc(rightOf(q))}</b>` :
+          `<div style="color:var(--bad)">${ic("x")} ${answers[k] === null ? "بدون جواب" : esc(q.options ? q.options[answers[k]] : answers[k])}</div>
+           <b style="color:var(--good)">${ic("check")} ${esc(rightOf(q))}</b>`}</div>`; }).join("")}
       <button class="primary" id="home">الرجوع للرئيسية</button>`;
     app.querySelector("#home").onclick = back;
     const sv = app.querySelector("#sv");
@@ -864,7 +884,7 @@ async function loadPractice(n) {
   if (practiceCache[n]) return practiceCache[n];
   const r = await fetch(`practice/${gradeDir()}u${n}.json?v=${APP_V}`);
   if (!r.ok) throw new Error(r.status === 404 ? "none" : "net");
-  return (practiceCache[n] = await r.json());
+  return (practiceCache[n] = Object.assign(await r.json(), { u: n }));
 }
 const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const norm = t => String(t || "").toLowerCase().replace(/[’']/g, "'").replace(/\s+/g, " ").trim();
@@ -916,6 +936,7 @@ function pFill(P, box) {
     scoreLine(c, ok, tot);
   });
 }
+const opts0 = q => [...q.querySelectorAll("button")].map(x => x.dataset.o);
 function pSyn(P, box) {
   const all = P.syn.map(s => s.a);
   const items = shuffle(P.syn).slice(0, 12);
@@ -928,6 +949,7 @@ function pSyn(P, box) {
   box.querySelectorAll(".pq").forEach(q => q.querySelectorAll("button").forEach(b => b.onclick = () => {
     if (q.dataset.done) return; q.dataset.done = 1; done++;
     const s = items[+q.dataset.i], good = b.dataset.o === s.a; if (good) ok++;
+    else addMistake({ q: `${s.w} = ?`, o: opts0(q), a: opts0(q).indexOf(s.a), src: "مرادفات", u: P.u });
     b.classList.add(good ? "good" : "bad");
     if (!good) q.querySelectorAll("button").forEach(x => { if (x.dataset.o === s.a) x.classList.add("good"); });
     q.querySelector(".pans").hidden = false;
@@ -942,6 +964,7 @@ function pSpell(P, box) {
   box.querySelector("[data-check]").onclick = () => {
     let ok = 0;
     box.querySelectorAll(".pin").forEach(inp => { const s = P.spell[+inp.dataset.i], good = norm(inp.value) === norm(s.a); if (good) ok++;
+      else if (inp.value.trim()) addMistake({ q: s.q, t: [s.a], src: "إملاء", u: P.u });
       inp.classList.toggle("good", good); inp.classList.toggle("bad", !good);
       inp.nextElementSibling.textContent = good ? "" : "✔ " + s.a; });
     scoreLine(box.querySelector(".pset"), ok, P.spell.length);
@@ -1460,7 +1483,11 @@ function renderEx(u, li, e) {
           inp.classList.remove("ok", "no"); inp.classList.add(ok ? "ok" : "no");
           const old = inp.nextElementSibling; if (old && old.classList.contains("fix")) old.remove();
           if (ok) { score++; inp.insertAdjacentHTML("afterend", `<span class="fix mark-ok" aria-label="صح">✓</span>`); }
-          else inp.insertAdjacentHTML("afterend", `<span class="fix"><span aria-label="غلط">✗ </span>${esc([].concat(acc)[0])}</span>`);
+          else {
+            inp.insertAdjacentHTML("afterend", `<span class="fix"><span aria-label="غلط">✗ </span>${esc([].concat(acc)[0])}</span>`);
+            // باقي فراغات الجملة تنكتب بجوابها، ويبقى بس الفراغ اللي غلط بيه
+            if (inp.value.trim()) { let n = 0; addMistake({ q: it.t.includes("___") ? it.t.replace(/___/g, () => n++ === j ? "_____" : [].concat(it.a[n - 1] || "")[0]) : it.t, t: [].concat(acc), box: e.box, script: e.script, src: "النشاط", u: u.number }); }
+          }
         });
       });
       const old = card.querySelector(".ex-res"); if (old) old.remove();
@@ -1477,7 +1504,7 @@ function renderEx(u, li, e) {
     b.appendChild(lb);
     [["choice", e.items], ["gap", e.gaps], ["write", e.write]].forEach(([type, items]) => {
       if (!items || !items.length) return;
-      const sub = renderEx(u, li, { id: e.id, type, items, title: "" });
+      const sub = renderEx(u, li, { id: e.id, type, items, title: "", script: e.script });
       b.appendChild(sub.querySelector(".ex-b"));
     });
   } else if (e.type === "choice") {
@@ -1492,7 +1519,7 @@ function renderEx(u, li, e) {
         ob.onclick = () => {
           row.querySelectorAll(".ex-opt").forEach(x => x.disabled = true);
           row.querySelectorAll(".ex-opt")[it.a].classList.add("ok");
-          if (j === it.a) score++; else ob.classList.add("no");
+          if (j === it.a) score++; else { ob.classList.add("no"); addMistake({ q: it.t, o: it.o, a: it.a, src: "النشاط", u: u.number, script: e.script }); }
           if (++answered === e.items.length) b.appendChild(finish(score, e.items.length));
         };
         row.querySelector(".ex-opts").appendChild(ob);
@@ -1632,7 +1659,7 @@ function showWizTopic(u, T, ti, content) {
         ob.onclick = () => {
           ops.querySelectorAll(".ex-opt").forEach(x => x.disabled = true);
           ops.children[it.a].classList.add("ok");
-          if (j !== it.a) ob.classList.add("no");
+          if (j !== it.a) { ob.classList.add("no"); addMistake({ q: it.t, o: it.o, a: it.a, src: "وزاري", u: u.number }); }
           mark(j === it.a);
         };
         ops.appendChild(ob);
@@ -1648,6 +1675,7 @@ function showWizTopic(u, T, ti, content) {
         inp.classList.remove("ok", "no"); inp.classList.add(ok ? "ok" : "no");
         res.innerHTML = ok ? `<div class="ex-res ok">صح! أحسنت</div>` : `<div class="ex-res no">مو صح. حاول مرة ثانية أو اعرض الجواب.</div>`;
         mark(ok);
+        if (!ok && inp.value.trim()) addMistake({ q: it.t, t: it.a && it.a.length ? it.a : [ans], p: it.p, src: "وزاري", u: u.number });
       };
       inp.onkeydown = e => { if (e.key === "Enter") b.querySelector(".wz-chk").click(); };
       b.querySelector(".ex-show").onclick = () => { res.innerHTML = `<div class="ex-model en"></div>`; res.firstChild.textContent = ans; };
@@ -1897,7 +1925,7 @@ function startQuiz(u, content, lesson) {
     };
     document.body.appendChild(el);
     requestAnimationFrame(() => el.classList.add("show"));
-    el.querySelector("button").onclick = () => { el.remove(); onNext(); };
+    el.querySelector(".primary").onclick = () => { el.remove(); onNext(); };
   }
 
   function next() {
@@ -1918,7 +1946,7 @@ function startQuiz(u, content, lesson) {
         card.querySelectorAll(".option")[item.answer].classList.add("correct");
         const ok = k === item.answer;
         if (ok) { score++; gained += XP.correct; addXP(XP.correct); sfx("good"); }
-        else { b.classList.add("wrong"); mistakes.push(item); sfx("bad"); }
+        else { b.classList.add("wrong"); mistakes.push(item); sfx("bad"); addMistake({ q: item.q, o: item.options, a: item.answer, src: "اختبار", u: u.number }); }
         item0 = item; picked0 = opt;
         sheet(ok, item.options[item.answer], () => { i++; next(); });
       };
@@ -1954,6 +1982,300 @@ function startQuiz(u, content, lesson) {
   }
 
   next();
+}
+
+// =====================================================
+//  دفتر أخطائي: كل سؤال يغلط بيه الطالب يرجعله بعد يوم، وبعدها 3 أيام، وبعدها أسبوع
+//  إذا جاوبه صح بالمرات الثلاثة = أتقنه ويطلع من الدفتر. وإذا غلط يرجع من الأول
+//  progress.mistakes[id] = { q السؤال, o خيارات + a رقم الصح, أو t الأجوبة المقبولة, u الوحدة, src المصدر,
+//                            s المرحلة 0-2, due تاريخ المراجعة, n عدد الأغلاط, at آخر تعديل, d = أتقنه }
+// =====================================================
+const STEPS = [1, 3, 7], MIST_MAX = 150;
+const addDays = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.toLocaleDateString("en-CA"); };
+const plainQ = h => { const d = new DOMParser().parseFromString(String(h || "").replace(/<br\s*\/?>/gi, " "), "text/html"); return d.body.textContent.replace(/\s+/g, " ").trim(); };
+function mistakeId(m) {
+  const t = normAns(m.q) + "|" + normAns(m.o ? m.o[m.a] : m.t[0]);
+  let h = 5381; for (let i = 0; i < t.length; i++) h = ((h * 33) ^ t.charCodeAt(i)) >>> 0;
+  return "m" + h.toString(36);
+}
+const mistakeList = () => Object.entries(progress.mistakes || {}).filter(([, m]) => !m.d).map(([id, m]) => ({ id, ...m }));
+const mistakesDue = () => mistakeList().filter(m => m.due <= today()).sort((a, b) => a.due < b.due ? -1 : a.due > b.due ? 1 : b.n - a.n);
+function addMistake(x) {
+  try {
+    const m = { q: /<[a-z]|&\w+;/i.test(x.q) ? plainQ(x.q) : String(x.q || "").trim(), src: x.src || "" };
+    if (!m.q || m.q.length > 900) return;
+    if (x.o) { if (!(x.a >= 0) || x.o.length < 2) return; m.o = x.o.map(String); m.a = x.a; }
+    else { m.t = (x.t || []).filter(Boolean).map(String); if (!m.t.length) return; if (x.p) m.p = x.p.map(String); if (x.box) m.box = String(x.box).slice(0, 300); }
+    if (x.u) m.u = x.u;
+    if (x.script || x.sc) m.sc = (x.sc || x.script.join(" ")).slice(0, 1200);
+    const all = progress.mistakes = progress.mistakes || {}, id = mistakeId(m), old = all[id];
+    const again = old && !old.d && old.s === 0 && new Date(old.at).toLocaleDateString("en-CA") === today();   // نفس الغلط بنفس اليوم ينحسب مرة
+    all[id] = { ...m, s: 0, due: addDays(STEPS[0]), n: (old && old.n || 0) + (again ? 0 : 1), at: Date.now() };
+    trimMistakes(); save();
+  } catch (e) { console.error("mistakes", e); }
+}
+// حد للحجم حتى ما يثقل حساب الطالب: نشيل المُتقن القديم أول، وبعدها أقدم الأخطاء
+function trimMistakes() {
+  const all = progress.mistakes || {}, by = f => Object.entries(all).filter(([, m]) => f(m)).sort((a, b) => b[1].at - a[1].at);
+  by(m => m.d).slice(100).forEach(([id]) => delete all[id]);
+  by(m => !m.d).slice(MIST_MAX).forEach(([id]) => delete all[id]);
+}
+function mergeMistakes(remote) {
+  const all = progress.mistakes = progress.mistakes || {};
+  for (const [id, m] of Object.entries(remote || {})) if (m && (!all[id] || (m.at || 0) > (all[id].at || 0))) all[id] = m;
+  trimMistakes();
+}
+// جاوب صح: ينتقل للمرحلة الجاية (بس إذا كان موعده). غلط: يرجع لباجر
+function gradeMistake(id, ok) {
+  const all = progress.mistakes || {}, m = all[id];
+  if (!m) return "";
+  if (!ok) { Object.assign(m, { s: 0, due: addDays(STEPS[0]), n: (m.n || 0) + 1, at: Date.now() }); save(); return "again"; }
+  if (m.due > today()) return "early";
+  if (m.s >= STEPS.length - 1) { all[id] = { d: 1, n: m.n || 1, at: Date.now() }; save(); return "done"; }
+  m.s++; m.due = addDays(STEPS[m.s]); m.at = Date.now(); save();
+  return "next";
+}
+const qCount = n => n === 1 ? "سؤال واحد" : n === 2 ? "سؤالين" : n <= 10 ? `<bdi>${n}</bdi> أسئلة` : `<bdi>${n}</bdi> سؤال`;
+function mistakesCard(box) {
+  if (!box) return;
+  const all = mistakeList().length, due = mistakesDue().length;
+  if (!all) { box.innerHTML = ""; return; }
+  box.innerHTML = `<button class="card continue task"><span class="cnum">${ic("notes", 24)}</span>
+    <span class="info"><b>دفتر أخطائي</b><span class="muted">${due ? `${qCount(due)} لمراجعة اليوم` : `ماكو مراجعة اليوم · ${qCount(all)} بالدفتر`}</span></span>
+    <span class="go">${due ? "راجع" : "افتح"}</span></button>`;
+  box.firstElementChild.onclick = () => showMistakes();
+}
+const whenLabel = d => { const n = dayDiff(today(), d); return n <= 0 ? "اليوم" : n === 1 ? "باجر" : n === 2 ? "بعد يومين" : `بعد <bdi>${n}</bdi> أيام`; };
+function showMistakes() {
+  setPage("دفتر أخطائي", "home", showHome);
+  const all = mistakeList(), due = mistakesDue(), done = Object.values(progress.mistakes || {}).filter(m => m.d).length;
+  if (!all.length) {
+    app.innerHTML = done ? stateCard("empty", "دفترك فارغ. أتقنت كل أخطائك!", "trophy") : stateCard("empty", "ماكو أخطاء بعد. أي سؤال تغلط بيه ينحفظ هنا ويرجعلك للمراجعة.", "notes");
+    return;
+  }
+  all.sort((a, b) => a.due < b.due ? -1 : a.due > b.due ? 1 : 0);
+  app.innerHTML = `<div class="card hero"><div class="eyebrow">دفتر أخطائي</div>
+      <h2>${due.length ? `${qCount(due.length)} لمراجعة اليوم` : "خلصت مراجعة اليوم"}</h2>
+      <div class="muted">كل سؤال يرجعلك بعد يوم، وبعدها 3 أيام، وبعدها أسبوع. إذا جاوبته صح كل مرة، يطلع من الدفتر.${done ? ` أتقنت لحد الآن: <bdi>${done}</bdi>.` : ""}</div></div>
+    ${due.length ? `<button class="primary" id="mGo">ابدأ المراجعة</button>` : `<button class="secondary" id="mAll">تدرّب عليها هسه</button>`}
+    <div class="sect-h"><h2>الأسئلة</h2><span class="muted"><bdi>${all.length}</bdi></span></div>
+    ${all.map(m => `<div class="card mrow"><div class="en">${esc(m.q)}</div>
+      <div class="muted">${m.src ? esc(m.src) + " · " : ""}${m.u ? `<span class="en">Unit ${esc(m.u)}</span> · ` : ""}المراجعة ${whenLabel(m.due)}${m.n > 1 ? ` · غلطت بيه <bdi>${m.n}</bdi> مرات` : ""}</div></div>`).join("")}`;
+  const go = app.querySelector("#mGo"), al = app.querySelector("#mAll");
+  if (go) go.onclick = () => runMistakes(due.slice(0, 20));
+  if (al) al.onclick = () => runMistakes(shuffle(all).slice(0, 20));
+}
+// يشغّل أسئلة بتصحيح فوري. السؤال اللي عنده id من الدفتر، وغيره سؤال جديد (إذا غلط بيه ينضاف للدفتر)
+function runMistakes(list, opt = {}) {
+  const goBack = opt.back || (() => showMistakes());
+  setPage(opt.title || "مراجعة أخطائي", "home", goBack);
+  let i = 0, good = 0, mastered = 0;
+  const next = () => {
+    if (i >= list.length) return finish();
+    const m = list[i];
+    app.innerHTML = `<div class="card"><div class="muted">السؤال <bdi>${i + 1}</bdi> من <bdi>${list.length}</bdi>${m.src ? " · " + esc(m.src) : ""}${m.u ? ` · <span class="en">Unit ${esc(m.u)}</span>` : ""}</div>
+      ${bar(i / list.length * 100)}
+      ${m.sc ? `<button class="secondary" id="mPlay" data-label="استمع">${ic("volume")} استمع</button>` : ""}
+      <h3 class="en"></h3>${m.box ? `<div class="ex-box en">${esc(m.box)}</div>` : ""}<div id="mBody"></div></div><div id="mRes" aria-live="polite"></div>`;
+    app.querySelector("h3").textContent = m.q;
+    if (m.sc) app.querySelector("#mPlay").onclick = e => speak(m.sc, e.currentTarget);
+    const body = app.querySelector("#mBody"), right = m.o ? m.o[m.a] : m.t[0];
+    const result = (ok, picked) => {
+      const st = m.id ? gradeMistake(m.id, ok) : ok ? "new" : (addMistake({ ...m }), "again");
+      if (ok) { good++; if (st === "done") mastered++; if (st !== "early") addXP(XP.correct); }
+      sfx(ok ? "good" : "bad");
+      const note = !ok ? "انحفظ بدفتر أخطائك، ويرجعلك باجر." : st === "done" ? "أتقنته! طلع من الدفتر." : st === "new" ? `+${XP.correct} نقاط` : st === "early" ? "أحسنت. موعد مراجعته بعده ما وصل." : `يرجعلك ${whenLabel(progress.mistakes[m.id].due)}.`;
+      const res = app.querySelector("#mRes");
+      res.innerHTML = `<div class="card rv ${ok ? "ok" : "no"}"><b>${ok ? "صح!" : "الجواب الصحيح:"}</b>${ok ? "" : `<div class="en m-right"></div>`}
+        <div class="muted">${note}</div>${ok ? "" : `<button class="secondary" id="mWhy">ليش غلط؟</button><div class="m-why" hidden></div>`}</div>
+        <button class="primary" id="mNext">${i + 1 < list.length ? "التالي" : "النتيجة"}</button>`;
+      if (!ok) {
+        res.querySelector(".m-right").textContent = right;
+        const w = res.querySelector("#mWhy"), wb = res.querySelector(".m-why");
+        w.onclick = async () => {
+          w.disabled = true; w.textContent = "⏳ …";
+          const r = await aiCall(() => AJAI.ask(`سؤال إنكليزي:\n${m.q}\n${m.o ? "الخيارات: " + m.o.join(" | ") + "\n" : ""}جواب الطالب: ${picked}\nالجواب الصحيح: ${right}\nاشرح للطالب بثلاث جمل قصيرة ليش جوابه غلط وليش الصحيح صح، مع القاعدة إذا كانت قواعد.`));
+          wb.hidden = false; wb.innerHTML = r.err ? `<span style="color:var(--bad)">${r.err}</span>` : aiText(r.text);
+          w.remove();
+        };
+      }
+      const nx = res.querySelector("#mNext");
+      nx.onclick = () => { i++; stopSpeak(); next(); window.scrollTo(0, 0); };
+      nx.focus({ preventScroll: true }); res.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    };
+    if (m.o) {
+      // نخربط ترتيب الخيارات حتى يحفظ الجواب مو مكانه
+      shuffle(m.o.map((t, k) => [t, k])).forEach(([t, k], pos) => {
+        const b = document.createElement("button");
+        b.className = "option"; b.dataset.k = k;
+        b.innerHTML = `<span class="letter">${"ABCD"[pos] || pos + 1}</span><span class="opt-t"></span>`;
+        b.querySelector(".opt-t").textContent = t;
+        b.onclick = () => {
+          body.querySelectorAll(".option").forEach(x => { x.disabled = true; if (+x.dataset.k === m.a) x.classList.add("correct"); });
+          if (k !== m.a) b.classList.add("wrong");
+          result(k === m.a, t);
+        };
+        body.appendChild(b);
+      });
+    } else {
+      body.innerHTML = `<form><input class="field en" dir="ltr" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="جوابك" placeholder="اكتب الجواب…"><button class="primary" type="submit">تحقّق</button></form>`;
+      const f = body.querySelector("form"), inp = f.querySelector("input");
+      f.onsubmit = e => {
+        e.preventDefault();
+        const v = inp.value.trim();
+        if (!v || inp.disabled) return;
+        const ok = m.t.some(a => normAns(a) === normAns(v)) || (m.p ? wizCorrect({ a: m.t, p: m.p }, v) : false);
+        inp.disabled = true; f.querySelector("button").remove();
+        result(ok, v);
+      };
+    }
+  };
+  const finish = () => {
+    if (opt.done) opt.done();
+    const left = opt.back ? 0 : mistakesDue().length, pc = Math.round(good / list.length * 100);
+    if (pc >= 50) { confetti(); sfx("win"); }
+    app.innerHTML = `<div class="card result">${ring(pc, 110, 10)}
+        <h2 style="margin:12px 0 2px">${pc === 100 ? "ممتاز!" : pc >= 50 ? "أحسنت، استمر" : "لا تستعجل، الأسئلة ترجعلك باجر"}</h2>
+        <div class="muted">صح <bdi>${good}</bdi> من <bdi>${list.length}</bdi>${mastered ? ` · أتقنت <bdi>${mastered}</bdi>` : ""}</div></div>
+      ${left ? `<button class="primary" id="mMore">كمّل الباقي (<bdi>${left}</bdi>)</button>` : ""}
+      <button class="${left ? "secondary" : "primary"}" id="mBack">${opt.back ? "رجوع" : "رجوع للدفتر"}</button>`;
+    if (left) app.querySelector("#mMore").onclick = () => runMistakes(mistakesDue().slice(0, 20));
+    app.querySelector("#mBack").onclick = goBack;
+  };
+  next();
+}
+
+// =====================================================
+//  الأسئلة الوزارية الأكثر تكراراً: مرتبة حسب عدد مرات ورودها بالامتحانات
+// =====================================================
+const yearCount = y => String(y || "").split(",").filter(x => x.trim()).length;
+async function wizPool(u) {
+  let A = null;
+  try { A = await getAct(u); } catch (e) {}
+  return ((A && A.wizari) || []).flatMap(t => t.items.map(it => ({
+    q: it.t, ...(it.k === "c" ? { o: it.o, a: it.a } : { t: it.a && it.a.length ? it.a : [(it.p || []).join(" … ")], p: it.p }),
+    src: "وزاري", u: u.number, y: it.y, c: yearCount(it.y), topic: t.topic })))
+    .filter(m => m.o || (m.t[0] && m.t[0].length <= 90));      // الأجوبة الإنشائية الطويلة ما تتصحح تلقائياً
+}
+const byRepeat = l => shuffle(l).sort((a, b) => b.c - a.c);
+
+// =====================================================
+//  المراجعة المركّزة: أربع خطوات لكل وحدة (قواعد · كلمات · وزاري متكرر · أخطاؤك)
+// =====================================================
+function showFocusReview(num) {
+  const units = openUnits(), u = units.find(x => x.number === num) || units[0];
+  if (!u) return;
+  setPage("المراجعة المركّزة", "home", showHome);
+  const again = () => showFocusReview(u.number);
+  const all = progress.focus = progress.focus || {}, day = all[u.number] && all[u.number].date === today() ? all[u.number] : { date: today() };
+  const mark = k => { day[k] = 1; all[u.number] = day; save(); };
+  const mine = mistakeList().filter(m => +m.u === +u.number);
+  const words = u.words.filter(w => w.en && w.ar), fresh = words.filter(w => !progress.known[w.en]);
+  const steps = [
+    ["g", "القواعد المهمة", "اقرأها مرة وحدة بتركيز", "teach", "10 دقايق"],
+    ["w", "أهم الكلمات", words.length >= 4 ? `${Math.min(12, words.length)} كلمة${fresh.length ? "، والما حافظها أول" : ""}` : "ماكو كلمات لهذي الوحدة", "words", "5 دقايق"],
+    ["z", "المتكرر بالوزاري", "أكثر 10 أسئلة تكررت", "exam", "10 دقايق"],
+    ["m", "أخطاؤك بالوحدة", mine.length ? `${qCount(Math.min(10, mine.length))} من دفترك` : "ماكو أخطاء مسجّلة بهذي الوحدة", "notes", "5 دقايق"]];
+  const n = steps.filter(x => day[x[0]]).length;
+  app.innerHTML = `<div class="fchips" role="group" aria-label="الوحدة">${units.map(x => `<button class="en ${x === u ? "on" : ""}" data-n="${x.number}">Unit ${x.number}</button>`).join("")}</div>
+    <div class="card hero"><div class="eyebrow">المراجعة المركّزة</div><h2 class="en">Unit ${u.number}${u.name ? " · " + esc(u.name) : ""}</h2>
+      <div class="muted">أربع خطوات بحدود نص ساعة. خلّصت <bdi>${n}</bdi> من <bdi>4</bdi> اليوم.</div>${bar(n / 4 * 100)}</div>
+    ${steps.map(([k, t, d, i, m]) => `<button class="card continue task" data-s="${k}"><span class="cnum">${ic(day[k] ? "check" : i, 24)}</span>
+      <span class="info"><b>${t}</b><span class="muted">${d} · ${m}</span></span><span class="go">${day[k] ? "أعد" : "ابدأ"}</span></button>`).join("")}
+    <button class="primary" id="fGo">امتحان مركّز على هذي الوحدة</button>`;
+  app.querySelectorAll("[data-n]").forEach(b => b.onclick = () => showFocusReview(+b.dataset.n));
+  app.querySelector("#fGo").onclick = () => showFocusExam(u.number);
+  const none = (msg, retry) => {
+    app.innerHTML = stateCard("empty", msg, "notes") + `<button class="secondary" id="fBk">رجوع</button>`;
+    app.querySelector("#fBk").onclick = again;
+  };
+  const run = (k, title, list) => runMistakes(list, { title, back: again, done: () => mark(k) });
+  const act = {
+    async g() {
+      setPage("القواعد المهمة", "home", again);
+      app.innerHTML = stateCard("loading", "جارٍ التحميل…");
+      let cards = (u.summary || []).filter(x => /^<div/.test(x)).map(h => {
+        const d = new DOMParser().parseFromString(h, "text/html"), h3 = d.querySelector("h3"), t = h3 ? h3.textContent : "ملخص";
+        if (h3) h3.remove();
+        return { t, h: d.body.innerHTML };
+      });
+      try { cards = cards.concat(((await loadPractice(u.number)).docs || {}).grammar || []); } catch (e) {}
+      const short = (u.summary || []).filter(x => !/^<div/.test(x));
+      if (!cards.length && !short.length) return none("ملخص قواعد هذي الوحدة راح يتضاف قريباً.");
+      app.innerHTML = (short.length ? `<div class="card en"><h2>Summary</h2><ul>${short.map(x => `<li style="margin-bottom:8px;line-height:1.6">${x}</li>`).join("")}</ul></div>` : "") +
+        cards.map((c, i) => `<details class="card nnote" ${i || short.length ? "" : "open"}><summary><b>${esc(c.t)}</b></summary><div class="ntext">${c.h}</div></details>`).join("") +
+        `<button class="primary" id="fOk">خلصت القراءة</button>`;
+      app.querySelector("#fOk").onclick = () => { mark("g"); again(); };
+    },
+    w() {
+      if (words.length < 4) return none("ماكو كلمات كافية بهذي الوحدة بعد.");
+      const pick = [...shuffle(fresh), ...shuffle(words.filter(w => progress.known[w.en]))].slice(0, 12);
+      run("w", "أهم الكلمات", pick.map(w => {
+        const o = shuffle([w.ar, ...shuffle([...new Set(words.map(x => x.ar))].filter(a => a !== w.ar)).slice(0, 3)]);
+        return { q: `${w.en} = ?`, o, a: o.indexOf(w.ar), src: "كلمات", u: u.number };
+      }));
+    },
+    async z() {
+      setPage("المتكرر بالوزاري", "home", again);
+      app.innerHTML = stateCard("loading", "جارٍ التحميل…");
+      const l = byRepeat(await wizPool(u)).slice(0, 10);
+      if (!l.length) return none("تعذّر تحميل الأسئلة الوزارية، أو ماكو أسئلة لهذي الوحدة بعد.");
+      run("z", "المتكرر بالوزاري", l);
+    },
+    m() {
+      if (!mine.length) { mark("m"); return none("ماكو أخطاء مسجّلة بهذي الوحدة. ممتاز!"); }
+      run("m", "أخطاؤك بالوحدة", mine.sort((a, b) => b.n - a.n).slice(0, 10));
+    }
+  };
+  app.querySelectorAll("[data-s]").forEach(b => b.onclick = () => act[b.dataset.s]());
+}
+
+// =====================================================
+//  الامتحان المركّز: الطالب يختار الوحدات والعدد، والأسئلة من المتكرر بالوزاري وأخطائه والاختبارات
+// =====================================================
+let focusPick = null, focusN = 20;
+function showFocusExam(num) {
+  const units = openUnits();
+  if (!units.length) return;
+  if (num) focusPick = [num];
+  focusPick = (focusPick || units.map(u => u.number)).filter(n => units.some(u => u.number === n));
+  if (!focusPick.length) focusPick = units.map(u => u.number);
+  const back = num ? () => showFocusReview(num) : showHome;
+  setPage("الامتحان المركّز", "home", back);
+  const draw = () => {
+    app.innerHTML = `<div class="card hero"><div class="eyebrow">الامتحان المركّز</div><h2>أهم الأسئلة بس</h2>
+        <div class="muted">يركّز على المتكرر بالوزاري وعلى الأسئلة اللي غلطت بيها قبل.</div></div>
+      <div class="card"><b>الوحدات</b><div class="fchips wrap">${units.map(u => `<button class="en ${focusPick.includes(u.number) ? "on" : ""}" data-n="${u.number}" aria-pressed="${focusPick.includes(u.number)}">Unit ${u.number}</button>`).join("")}</div>
+        <b>عدد الأسئلة</b><div class="fchips wrap">${[10, 20, 30].map(n => `<button class="${n === focusN ? "on" : ""}" data-c="${n}" aria-pressed="${n === focusN}"><bdi>${n}</bdi></button>`).join("")}</div>
+        <div class="muted">دقيقة ونص لكل سؤال، والتصحيح بنهاية الامتحان، والدرجة توصل للأستاذ.</div></div>
+      <button class="primary" id="fStart" ${focusPick.length ? "" : "disabled"}>${focusPick.length ? "ابدأ الامتحان" : "اختر وحدة وحدة على الأقل"}</button>`;
+    app.querySelectorAll("[data-n]").forEach(b => b.onclick = () => { const n = +b.dataset.n; focusPick = focusPick.includes(n) ? focusPick.filter(x => x !== n) : [...focusPick, n]; draw(); });
+    app.querySelectorAll("[data-c]").forEach(b => b.onclick = () => { focusN = +b.dataset.c; draw(); });
+    app.querySelector("#fStart").onclick = async e => {
+      e.currentTarget.disabled = true; e.currentTarget.textContent = "جارٍ تجهيز الأسئلة…";
+      const chosen = units.filter(u => focusPick.includes(u.number));
+      const qs = await focusQuestions(chosen, focusN);
+      if (!app.querySelector("#fStart")) return;              // طلع من الصفحة أثناء التحميل
+      if (!qs.length) { app.innerHTML = stateCard("empty", "ماكو أسئلة كافية لهذي الوحدات. تأكد من الإنترنت وحاول مرة ثانية.", "exam"); return; }
+      runTest({ title: "الامتحان المركّز" + (chosen.length === 1 ? " Unit " + chosen[0].number : ""), questions: qs, kind: "focus", minutes: Math.ceil(qs.length * 1.5), back });
+    };
+  };
+  draw();
+}
+async function focusQuestions(units, n) {
+  const nums = units.map(u => +u.number);
+  const pools = await Promise.all(units.map(wizPool));
+  const asQ = m => ({ q: m.q, options: m.o, answer: m.a, t: m.t, p: m.p, sc: m.sc, box: m.box, src: m.src, unit: m.u });
+  const seen = new Set(), out = [];
+  const take = (l, k) => { for (const q of l) { if (k <= 0 || out.length >= n) break; const id = normAns(q.q); if (seen.has(id)) continue; seen.add(id); out.push(q); k--; } };
+  take(mistakeList().filter(m => nums.includes(+m.u)).sort((a, b) => b.n - a.n).map(asQ), Math.round(n * .3));
+  // الوزاري بالتساوي بين الوحدات: الأكثر تكراراً من كل وحدة بالدور
+  const sorted = pools.map(byRepeat), wiz = [];
+  for (let i = 0; i < Math.max(0, ...sorted.map(l => l.length)); i++) sorted.forEach(l => l[i] && wiz.push(asQ(l[i])));
+  const quiz = shuffle(units.flatMap(u => (u.quiz || []).map(q => ({ ...q, q: plainQ(q.q), unit: u.number, src: "اختبار" }))));
+  take(wiz, Math.round(n * .5));
+  take(quiz, n); take(wiz, n);
+  return shuffle(out);
 }
 
 // =====================================================
@@ -2085,7 +2407,8 @@ document.querySelectorAll("nav button").forEach(b => b.onclick = () => PAGES[b.d
 // التطبيق لا يبدأ هنا؛ يبدأ من auth.js بعد تسجيل الدخول والموافقة
 // كل صفحة تنحفظ بسجل الرجوع والتقدم
 showHome = track(showHome); showUnit = track(showUnit); showReview = track(showReview);
-showProgress = track(showProgress); startExam = track(startExam); runTest = track(runTest);
+showProgress = track(showProgress); startExam = track(startExam); runTest = track(runTest); showMistakes = track(showMistakes);
+showFocusReview = track(showFocusReview); showFocusExam = track(showFocusExam);
 const EB = window.EB = {
   track, report, flushProblems, APP_V,
   saveFile, htmlPdf,
@@ -2107,6 +2430,7 @@ const EB = window.EB = {
     progress.lessonQuiz = progress.lessonQuiz || {};
     for (const [k, score] of Object.entries(remote.lessonQuiz || {}))
       progress.lessonQuiz[k] = Math.max(score, progress.lessonQuiz[k] || 0);
+    mergeMistakes(remote.mistakes);
     localStorage.setItem(SAVE_KEY, JSON.stringify(progress));
   },
   resetLocal() {
