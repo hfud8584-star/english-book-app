@@ -19,6 +19,7 @@ import { initializeFirestore, getFirestore, persistentLocalCache, doc, getDoc, s
          getDocFromCache, getDocFromServer, query, where, addDoc, writeBatch }
          from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { showClassroom } from "./classroom.js";
+import { GRADES_IMPORT_S1 } from "./grades-import-data.js";
 
 const app = document.getElementById("app");
 
@@ -884,14 +885,16 @@ async function showGrades() {
   EB.setPage("كشف الدرجات", "teacher", () => EB.showTeacher());
   app.innerHTML = `<div class="tabs">
       <button data-v="enter" class="${gView === "enter" ? "active" : ""}">إدخال الدرجات</button>
-      <button data-v="kashf" class="${gView === "kashf" ? "active" : ""}">الكشف</button></div>
-    <div class="card">${secPicker(gSec, "gSecP")}
-      ${gView === "enter" ? `<select class="field" id="gExamP">${EXAMS.map(([k]) => `<option value="${k}" ${k === gExam ? "selected" : ""}>${examName(k)}</option>`).join("")}</select>` : ""}</div>
+      <button data-v="kashf" class="${gView === "kashf" ? "active" : ""}">الكشف</button>
+      <button data-v="import" class="${gView === "import" ? "active" : ""}">استيراد الفصل الأول</button></div>
+    ${gView === "import" ? "" : `<div class="card">${secPicker(gSec, "gSecP")}
+      ${gView === "enter" ? `<select class="field" id="gExamP">${EXAMS.map(([k]) => `<option value="${k}" ${k === gExam ? "selected" : ""}>${examName(k)}</option>`).join("")}</select>` : ""}</div>`}
     <div id="gBox"></div>`;
   app.querySelectorAll("[data-v]").forEach(b => b.onclick = () => { gView = b.dataset.v; showGrades(); });
+  const box = app.querySelector("#gBox");
+  if (gView === "import") return gradesImport(box);
   app.querySelector("#gSecP").onchange = e => { gSec = e.target.value; showGrades(); };
   const ex = app.querySelector("#gExamP"); if (ex) ex.onchange = e => { gExam = e.target.value; showGrades(); };
-  const box = app.querySelector("#gBox");
   if (!gSec) { box.innerHTML = stateCard("empty", "اختر الشعبة.", "list"); return; }
   box.innerHTML = stateCard("loading", "جارٍ التحميل…");
   let st, grades = {};
@@ -902,6 +905,56 @@ async function showGrades() {
   if (!st.length) { box.innerHTML = stateCard("empty", "لا يوجد طلاب مقبولون في هذه الشعبة.", "list"); return; }
   if (gView === "enter") return gradesEntry(box, st, grades);
   gradesKashf(box, st, grades);
+}
+
+// ---------- استيراد درجات الفصل الأول من سجل المدرسة (مرة وحدة) ----------
+// شهر 1: تفصيل Listening/Reading/Speaking/تحريري كامل من الإكسل.
+// شهر 2: بالسجل رقم مجمّع بس (لا يوجد تفصيل)، فينحط كامل بحقل "تحريري" والباقي صفر —
+// المجموع والمعدلات تطلع صح بالكشف، بس بدون تفصيل Listening/Reading/Speaking لشهر 2.
+const normName = s => String(s || "").trim()
+  .replace(/[\u064B-\u0652\u0640]/g, "")           // تشكيل وتطويل
+  .replace(/[إأآٱ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه")
+  .replace(/\s+/g, " ");
+
+async function gradesImport(box) {
+  box.innerHTML = stateCard("loading", "جارٍ المطابقة مع الطلاب الموجودين بالتطبيق…");
+  let matched = [], unmatched = [];
+  try {
+    for (const sec of SECTIONS) {
+      const st = await sectionStudents(sec);
+      const byName = new Map(st.map(s => [normName(s.name), s]));
+      GRADES_IMPORT_S1.filter(r => r.c === sec).forEach(r => {
+        const s = byName.get(normName(r.n));
+        if (s) matched.push({ s, r }); else unmatched.push(r);
+      });
+    }
+  } catch (e) { box.innerHTML = `<div class="error">تعذّر التحميل: ${esc(e.code)}</div>`; return; }
+  box.innerHTML = `<div class="card">
+      <div class="muted" style="margin-bottom:6px">من ملف سجل المدرسة (${GRADES_IMPORT_S1.length} طالب) — شهر 1 وشهر 2 للفصل الأول فقط.</div>
+      <div><b>${matched.length}</b> موجودين بالتطبيق وراح تنحط لهم الدرجات.</div>
+      <div class="muted">${unmatched.length} غير موجودين بالتطبيق (تم تجاوزهم تلقائياً).</div>
+      ${unmatched.length ? `<details style="margin-top:8px"><summary class="muted">عرض الأسماء غير الموجودة</summary>
+        <div class="muted" style="font-size:12.5px;margin-top:6px">${unmatched.map(r => `شعبة ${esc(r.c)} — ${esc(r.n)}`).join("<br>")}</div></details>` : ""}
+      <button class="primary" id="gImpGo" style="margin-top:10px" ${matched.length ? "" : "disabled"}>${ic("check")} تنفيذ الاستيراد لـ ${matched.length} طالب</button>
+      <p id="gImpMsg"></p></div>`;
+  box.querySelector("#gImpGo").onclick = async e => {
+    e.currentTarget.disabled = true;
+    const msg = box.querySelector("#gImpMsg");
+    msg.textContent = "⏳ جارٍ الحفظ…";
+    try {
+      for (let i = 0; i < matched.length; i += 400) {
+        const batch = writeBatch(db);
+        matched.slice(i, i + 400).forEach(({ s, r }) => {
+          const marks = {};
+          if (r.m1) marks.s1m1 = r.m1;
+          if (r.m2 != null) marks.s1m2 = { l: 0, r: 0, s: 0, w: r.m2 };
+          batch.set(doc(db, "grades", s.id), { name: s.name, section: s.section, grade: G, marks, updated: serverTimestamp() }, { merge: true });
+        });
+        await batch.commit();
+      }
+      msg.innerHTML = `<div class="ok" style="padding:10px;border-radius:10px">${ic("check")} تم استيراد درجات ${matched.length} طالب.</div>`;
+    } catch (err) { msg.innerHTML = `<div class="error">تعذّر الحفظ: ${esc(err.code)}</div>`; e.currentTarget.disabled = false; }
+  };
 }
 
 function gradesEntry(box, st, grades) {
