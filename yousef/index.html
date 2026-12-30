@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<title>إنجليزي يوسف - AJ Kids</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#141210">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="يوسف إنجليزي">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@700;800&family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --gold:#d4af37; --goldlight:#f3d885; --black:#141210; --black2:#1f1c18;
+    --green:#3fae6a; --blue:#2f9bd6; --bg:#fbf6e9; --ink:#2b2140;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0; font-family:'Tajawal',sans-serif; background:var(--bg);
+    color:var(--ink); min-height:100vh; padding-bottom:40px;
+  }
+  h1,h2,h3,.cairo{font-family:'Cairo',sans-serif;}
+  header{
+    background:linear-gradient(135deg,var(--black),var(--black2));
+    color:var(--goldlight); padding:22px 16px 60px; text-align:center;
+    border-radius:0 0 40px 40px; position:relative; overflow:hidden;
+    border-bottom:4px solid var(--gold);
+  }
+  header .badge{
+    display:inline-flex; align-items:center; justify-content:center;
+    width:54px; height:54px; border-radius:50%; background:var(--gold);
+    color:var(--black); font-family:'Cairo',sans-serif; font-weight:800;
+    font-size:1.5rem; margin-bottom:6px; box-shadow:0 0 0 4px rgba(212,175,55,.25);
+  }
+  header h1{margin:4px 0 0; font-size:1.6rem; color:var(--goldlight);}
+  header p{margin:6px 0 0; opacity:.9; font-size:1rem; color:#e9d9a8;}
+  .bubbles span{position:absolute; border-radius:50%; background:rgba(255,255,255,.18);}
+  .tabbar{
+    display:flex; gap:8px; justify-content:center; flex-wrap:wrap;
+    margin:-40px 12px 18px; position:relative; z-index:2;
+  }
+  .tabbtn{
+    border:none; cursor:pointer; padding:14px 22px; border-radius:18px;
+    font-family:'Cairo',sans-serif; font-weight:800; font-size:1.05rem;
+    background:#fff; color:var(--black); box-shadow:0 6px 0 rgba(0,0,0,.08);
+    transition:.15s; border:2px solid var(--gold);
+  }
+  .tabbtn.active{background:var(--black); color:var(--goldlight); border-color:var(--gold);}
+  .tabbtn:active{transform:translateY(3px); box-shadow:0 2px 0 rgba(0,0,0,.08);}
+  main{max-width:980px; margin:0 auto; padding:0 14px;}
+  .panel{display:none;}
+  .panel.active{display:block;}
+  .controls{
+    display:flex; align-items:center; gap:10px; flex-wrap:wrap;
+    background:#fff; border-radius:16px; padding:12px 16px; margin-bottom:16px;
+    box-shadow:0 4px 14px rgba(0,0,0,.08); border:1px solid #eee2bd;
+  }
+  .controls label{font-weight:700; font-size:.95rem;}
+  .controls input[type=range]{flex:1; min-width:120px; accent-color:var(--gold);}
+  .chips{display:flex; gap:8px; flex-wrap:wrap; margin-bottom:16px;}
+  .chip{
+    border:2px solid var(--gold); color:var(--black); background:#fff;
+    padding:9px 16px; border-radius:20px; cursor:pointer; font-weight:700;
+    font-family:'Cairo',sans-serif; font-size:.95rem; transition:.15s;
+  }
+  .chip.active{background:var(--black); color:var(--goldlight); border-color:var(--black);}
+  .grid{
+    display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:14px;
+  }
+  .letterGrid{grid-template-columns:repeat(auto-fill,minmax(100px,1fr));}
+  .card{
+    background:#fff; border-radius:20px; padding:16px 10px; text-align:center;
+    box-shadow:0 6px 16px rgba(43,33,64,.1); cursor:pointer; position:relative;
+    border:3px solid #f1e6bb; transition:.15s;
+  }
+  .card:hover{transform:translateY(-3px); border-color:var(--gold);}
+  .card .emoji{font-size:2.8rem; display:block; margin-bottom:4px;}
+  .card .en{font-family:'Cairo',sans-serif; font-weight:800; direction:ltr; display:block; color:var(--black); font-size:1.15rem;}
+  .card .ar{font-size:.88rem; color:#6b6080; margin-top:2px; display:block;}
+  .letterCard .en{font-size:2rem;}
+  .btnrow{display:flex; gap:10px; justify-content:center; margin-top:12px; flex-wrap:wrap;}
+  .mini{
+    border:none; border-radius:999px; padding:10px 18px; cursor:pointer; font-size:1.05rem;
+    font-family:'Cairo',sans-serif; font-weight:800; letter-spacing:.2px;
+    display:inline-flex; align-items:center; gap:6px;
+    box-shadow:0 4px 0 rgba(0,0,0,.28); transition:.12s;
+  }
+  .mini.slow{background:var(--black); color:var(--goldlight); border:2px solid var(--gold);}
+  .mini.repeat{background:var(--gold); color:var(--black); border:2px solid var(--black);}
+  .mini:hover{filter:brightness(1.08); transform:translateY(-1px);}
+  .mini:active{transform:translateY(3px); box-shadow:0 1px 0 rgba(0,0,0,.28);}
+  .tip{
+    margin-top:8px; font-size:.78rem; color:#7a6f90; background:#faf5ff;
+    border-radius:10px; padding:6px 8px; line-height:1.4;
+  }
+  .sectionTitle{
+    font-family:'Cairo',sans-serif; font-weight:800; font-size:1.2rem;
+    margin:22px 0 10px; color:var(--black); display:flex; align-items:center; gap:8px;
+  }
+  .sectionTitle .dot{width:10px; height:10px; border-radius:50%; background:var(--gold); display:inline-block;}
+  .speaking{outline:4px solid var(--gold) !important; transform:scale(1.05);}
+  footer{text-align:center; color:#8a7fa0; font-size:.85rem; margin-top:30px; padding:0 20px;}
+  footer b{color:var(--black);}
+  .note{
+    background:#fff6e5; border:1px dashed var(--gold); border-radius:14px;
+    padding:10px 14px; font-size:.9rem; color:#6b5300; margin-bottom:16px; font-weight:600;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="badge">ي</div>
+  <h1>AJ Kids — إنجليزي يوسف 🌟</h1>
+  <p>صف ثاني ابتدائي · استمع، كرّر، وتكلّم</p>
+</header>
+
+<div class="tabbar">
+  <button class="tabbtn active" data-tab="letters">🔤 الحروف</button>
+  <button class="tabbtn" data-tab="words">📚 الكلمات</button>
+  <button class="tabbtn" data-tab="practice">🎯 تدريب</button>
+</div>
+
+<main>
+
+  <div class="note">
+    👆 اضغط على الصورة لسماع الكلمة ببطء، ثم اطلب من يوسف يكرّرها بصوته بعدك مباشرة. زر 🔁 يكرّرها 3 مرات.
+  </div>
+
+  <div class="note" id="installNote" style="cursor:pointer;">
+    📲 <b>لتثبيته كتطبيق على التلفون:</b> اضغط هنا لمعرفة الخطوات
+    <div id="installSteps" style="display:none; margin-top:8px; font-weight:400;">
+      <b>أندرويد (كروم):</b> افتح الرابط ← اضغط ☰ (القائمة) ← اختر «Install app» أو «إضافة إلى الشاشة الرئيسية».<br>
+      <b>آيفون (سفاري):</b> اضغط زر المشاركة ⬑ أسفل الشاشة ← اختر «إضافة إلى الشاشة الرئيسية Add to Home Screen».<br>
+      بعدها يظهر البرنامج كأيقونة على شاشة التلفون مثل أي تطبيق عادي ويشتغل بدون شريط المتصفح.
+    </div>
+  </div>
+
+  <!-- LETTERS PANEL -->
+  <section class="panel active" id="panel-letters">
+    <div class="controls">
+      <label>🐌 سرعة الصوت:</label>
+      <input type="range" id="speedRange" min="0.3" max="0.8" step="0.05" value="0.45">
+      <span id="speedVal">بطيء جداً</span>
+    </div>
+    <div class="grid letterGrid" id="lettersGrid"></div>
+  </section>
+
+  <!-- WORDS PANEL -->
+  <section class="panel" id="panel-words">
+    <div class="chips" id="catChips"></div>
+    <div class="grid" id="wordsGrid"></div>
+  </section>
+
+  <!-- PRACTICE PANEL -->
+  <section class="panel" id="panel-practice">
+    <div class="controls">
+      <label>اختر المجموعة:</label>
+      <select id="practiceCat" style="padding:8px 12px;border-radius:10px;border:2px solid #a06bff;font-family:'Cairo',sans-serif;font-weight:700;"></select>
+    </div>
+    <div id="practiceCard" style="background:#fff;border-radius:24px;padding:40px 20px;text-align:center;box-shadow:0 8px 24px rgba(160,107,255,.18);">
+      <div style="font-size:5rem;" id="pEmoji">🍌</div>
+      <div class="cairo" style="direction:ltr;font-size:2.4rem;color:var(--black);" id="pEn">banana</div>
+      <div style="font-size:1.1rem;color:#6b6080;margin-top:4px;" id="pAr">موزة</div>
+      <div class="btnrow" style="margin-top:20px;justify-content:center;gap:14px;">
+        <button class="mini slow" style="font-size:1.4rem;padding:10px 18px;" id="pSlow">🐢 ببطء</button>
+        <button class="mini" style="font-size:1.4rem;padding:10px 18px;" id="pNormal">🔊 عادي</button>
+        <button class="mini repeat" style="font-size:1.4rem;padding:10px 18px;" id="pRepeat">🔁 كرر 3 مرات</button>
+      </div>
+      <div class="btnrow" style="margin-top:22px;justify-content:center;gap:14px;">
+        <button class="mini" style="background:#ddd;color:#333;padding:10px 20px;" id="pPrev">⬅️ السابقة</button>
+        <button class="mini" style="background:var(--black);padding:10px 20px;" id="pNext">التالية ➡️</button>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer>صُنع خصيصاً ليوسف 💛 — <b>تصميم الأستاذ أحمد العلي</b> — استخدم سماعات أو مكبر صوت لصوت أوضح</footer>
+
+<script>
+const letters = [
+ {l:'A',w:'Apple',ar:'تفاحة',e:'🍎',tip:'افتح فمك قليلاً وضع لسانك منخفضاً ومسطحاً'},
+ {l:'B',w:'Bus',ar:'باص',e:'🚌',tip:'أطبق شفتيك معاً ثم افتحهما فجأة بصوت خفيف'},
+ {l:'C',w:'Cat',ar:'قطة',e:'🐱',tip:'ارفع مؤخرة لسانك لتلامس سقف الحلق الخلفي'},
+ {l:'D',w:'Dog',ar:'كلب',e:'🐶',tip:'ضع طرف لسانك خلف أسنانك العلوية مباشرة'},
+ {l:'E',w:'Egg',ar:'بيضة',e:'🥚',tip:'افتح فمك قليلاً مع ابتسامة خفيفة جداً'},
+ {l:'F',w:'Fish',ar:'سمكة',e:'🐟',tip:'ضع أسنانك العلوية على شفتك السفلية ودع الهواء يمر'},
+ {l:'G',w:'Goat',ar:'ماعز',e:'🐐',tip:'مثل حرف C لكن بصوت أعمق وأقوى من الحلق'},
+ {l:'H',w:'Hat',ar:'قبعة',e:'🎩',tip:'أخرج الهواء بهدوء من حلقك كأنك تتنفس بصوت خفيف'},
+ {l:'I',w:'Ice cream',ar:'آيس كريم',e:'🍦',tip:'ابتسامة خفيفة جداً مع فتح بسيط للفم'},
+ {l:'J',w:'Juice',ar:'عصير',e:'🧃',tip:'ضع طرف لسانك على مقدمة سقف الفم'},
+ {l:'K',w:'Kite',ar:'طائرة ورقية',e:'🪁',tip:'نفس وضعية حرف C لكن بصوت قوي ومفاجئ'},
+ {l:'L',w:'Lemon',ar:'ليمون',e:'🍋',tip:'طرف اللسان يلمس خلف الأسنان العلوية ويستمر الصوت'},
+ {l:'M',w:'Monkey',ar:'قرد',e:'🐒',tip:'أطبق شفتيك ودع الصوت يخرج من أنفك'},
+ {l:'N',w:'Nose',ar:'أنف',e:'👃',tip:'طرف اللسان خلف الأسنان العلوية والصوت من الأنف'},
+ {l:'O',w:'Orange',ar:'برتقالة',e:'🍊',tip:'دوّر شفتيك وافتحهما بشكل بيضاوي'},
+ {l:'P',w:'Pizza',ar:'بيتزا',e:'🍕',tip:'أطبق شفتيك ثم افتحهما بسرعة بدون اهتزاز الحنجرة'},
+ {l:'Q',w:'Queen',ar:'ملكة',e:'👸',tip:'دوّر شفتيك للأمام كأنك تقول "كو"'},
+ {l:'R',w:'Robot',ar:'روبوت',e:'🤖',tip:'ارفع وسط لسانك للخلف دون لمس سقف الفم'},
+ {l:'S',w:'Sun',ar:'شمس',e:'☀️',tip:'قرّب أسنانك ودع الهواء يمر بصوت صفير خفيف'},
+ {l:'T',w:'Tiger',ar:'نمر',e:'🐯',tip:'طرف اللسان خلف الأسنان العلوية بصوت انفجاري خفيف'},
+ {l:'U',w:'Umbrella',ar:'مظلة',e:'☂️',tip:'افتح فمك قليلاً بشكل دائري بسيط'},
+ {l:'V',w:'Van',ar:'شاحنة صغيرة',e:'🚐',tip:'الأسنان العلوية على الشفة السفلية مع اهتزاز الصوت'},
+ {l:'W',w:'Watch',ar:'ساعة',e:'⌚',tip:'دوّر شفتيك للأمام مثل نفخة ثم افتحهما'},
+ {l:'X',w:'X-ray',ar:'أشعة سينية',e:'🩻',tip:'اجمع بين صوت الكاف K وصوت السين S معاً'},
+ {l:'Y',w:'Yo-yo',ar:'يويو',e:'🪀',tip:'ارفع وسط لسانك قريباً جداً من سقف الفم'},
+ {l:'Z',w:'Zebra',ar:'حمار وحشي',e:'🦓',tip:'قرّب أسنانك مع اهتزاز الصوت مثل صوت نحلة صغيرة'},
+];
+
+const categories = [
+ {name:'جسم الإنسان', words:[
+   {en:'eye',ar:'عين',e:'👁️'},{en:'ear',ar:'أذن',e:'👂'},{en:'nose',ar:'أنف',e:'👃'},
+   {en:'mouth',ar:'فم',e:'👄'},{en:'hand',ar:'يد',e:'✋'},{en:'foot',ar:'قدم',e:'🦶'},
+   {en:'leg',ar:'رجل',e:'🦵'},{en:'head',ar:'رأس',e:'🙂'},{en:'body',ar:'جسم',e:'🧍'},{en:'arm',ar:'ذراع',e:'💪'},
+ ]},
+ {name:'الفواكه', words:[
+   {en:'banana',ar:'موزة',e:'🍌'},{en:'pear',ar:'إجاصة',e:'🍐'},{en:'mango',ar:'مانجا',e:'🥭'},
+   {en:'grapes',ar:'عنب',e:'🍇'},{en:'plum',ar:'خوخ أسود',e:'🟣'},{en:'watermelon',ar:'رقي',e:'🍉'},
+   {en:'dates',ar:'تمر',e:'🌰'},{en:'apple',ar:'تفاحة',e:'🍎'},{en:'lemon',ar:'ليمون',e:'🍋'},
+ ]},
+ {name:'الألعاب', words:[
+   {en:'bike',ar:'دراجة',e:'🚲'},{en:'robot',ar:'روبوت',e:'🤖'},{en:'tablet',ar:'جهاز لوحي',e:'📱'},
+   {en:'skates',ar:'زلاجات',e:'🛼'},{en:'kite',ar:'طائرة ورقية',e:'🪁'},{en:'ball',ar:'كرة',e:'⚽'},
+   {en:'yo-yo',ar:'يويو',e:'🪀'},{en:'watch',ar:'ساعة',e:'⌚'},
+ ]},
+ {name:'المنزل', words:[
+   {en:'kitchen',ar:'مطبخ',e:'🍳'},{en:'garden',ar:'حديقة',e:'🌳'},{en:'dining room',ar:'غرفة طعام',e:'🍽️'},
+   {en:'sitting room',ar:'غرفة جلوس',e:'🛋️'},{en:'bedroom',ar:'غرفة نوم',e:'🛏️'},{en:'bathroom',ar:'حمام',e:'🛁'},
+   {en:'house',ar:'منزل',e:'🏠'},
+ ]},
+ {name:'غرفة النوم', words:[
+   {en:'bed',ar:'سرير',e:'🛏️'},{en:'lamp',ar:'مصباح',e:'💡'},{en:'wardrobe',ar:'خزانة ملابس',e:'🗄️'},
+   {en:'shelf',ar:'رف',e:'📚'},{en:'picture',ar:'لوحة',e:'🖼️'},{en:'window',ar:'نافذة',e:'🪟'},
+   {en:'bin',ar:'سلة مهملات',e:'🗑️'},{en:'desk',ar:'مكتب',e:'🪑'},{en:'table',ar:'طاولة',e:'🍽️'},{en:'chair',ar:'كرسي',e:'🪑'},
+ ]},
+ {name:'الملابس', words:[
+   {en:'hat',ar:'قبعة',e:'🎩'},{en:'T-shirt',ar:'تي شيرت',e:'👕'},{en:'trousers',ar:'بنطال',e:'👖'},
+   {en:'skirt',ar:'تنورة',e:'👗'},{en:'shirt',ar:'قميص',e:'👔'},{en:'dress',ar:'فستان',e:'👗'},
+   {en:'trainers',ar:'حذاء رياضي',e:'👟'},{en:'socks',ar:'جوارب',e:'🧦'},{en:'shoes',ar:'حذاء',e:'👞'},
+ ]},
+ {name:'الطعام والمقهى', words:[
+   {en:'soup',ar:'شوربة',e:'🍲'},{en:'sandwich',ar:'ساندويتش',e:'🥪'},{en:'pizza',ar:'بيتزا',e:'🍕'},
+   {en:'milk',ar:'حليب',e:'🥛'},{en:'tea',ar:'شاي',e:'🍵'},{en:'water',ar:'ماء',e:'💧'},
+   {en:'juice',ar:'عصير',e:'🧃'},{en:'cake',ar:'كيك',e:'🎂'},{en:'ice cream',ar:'آيس كريم',e:'🍦'},{en:'bread',ar:'خبز',e:'🍞'},
+ ]},
+ {name:'العائلة', words:[
+   {en:'mum',ar:'أمي',e:'👩'},{en:'dad',ar:'أبي',e:'👨'},{en:'brother',ar:'أخ',e:'👦'},
+   {en:'sister',ar:'أخت',e:'👧'},{en:'grandma',ar:'جدتي',e:'👵'},{en:'grandpa',ar:'جدي',e:'👴'},
+   {en:'aunt',ar:'عمة/خالة',e:'👩'},{en:'uncle',ar:'عم/خال',e:'👨'},{en:'cousin',ar:'ابن العم/الخال',e:'🧑'},
+ ]},
+ {name:'الحديقة العامة', words:[
+   {en:'swing',ar:'أرجوحة',e:'🛟'},{en:'slide',ar:'زحليقة',e:'🛝'},{en:'roundabout',ar:'دوارة',e:'🎠'},
+   {en:'see-saw',ar:'أرجوحة متوازنة',e:'⚖️'},{en:'big wheel',ar:'عجلة كبيرة',e:'🎡'},{en:'park',ar:'حديقة',e:'🏞️'},
+ ]},
+ {name:'الأنشطة', words:[
+   {en:'draw',ar:'يرسم',e:'✏️'},{en:'ride a bike',ar:'يركب دراجة',e:'🚴'},{en:'play football',ar:'يلعب كرة قدم',e:'⚽'},
+   {en:'swim',ar:'يسبح',e:'🏊'},{en:'sing',ar:'يغني',e:'🎤'},{en:'play basketball',ar:'يلعب كرة سلة',e:'🏀'},
+   {en:'listen to music',ar:'يستمع للموسيقى',e:'🎧'},{en:'go shopping',ar:'يتسوق',e:'🛍️'},
+   {en:'run fast',ar:'يركض بسرعة',e:'🏃'},{en:'jump',ar:'يقفز',e:'🤸'},{en:'cook',ar:'يطبخ',e:'👩‍🍳'},
+   {en:'sleep',ar:'ينام',e:'😴'},{en:'read',ar:'يقرأ',e:'📖'},{en:'watch TV',ar:'يشاهد التلفاز',e:'📺'},
+ ]},
+ {name:'أيام الأسبوع', words:[
+   {en:'Sunday',ar:'الأحد',e:'📅'},{en:'Monday',ar:'الاثنين',e:'📅'},{en:'Tuesday',ar:'الثلاثاء',e:'📅'},
+   {en:'Wednesday',ar:'الأربعاء',e:'📅'},{en:'Thursday',ar:'الخميس',e:'📅'},{en:'Friday',ar:'الجمعة',e:'📅'},{en:'Saturday',ar:'السبت',e:'📅'},
+ ]},
+ {name:'الحيوانات', words:[
+   {en:'rabbit',ar:'أرنب',e:'🐰'},{en:'tortoise',ar:'سلحفاة',e:'🐢'},{en:'spider',ar:'عنكبوت',e:'🕷️'},
+   {en:'bird',ar:'طائر',e:'🐦'},{en:'fish',ar:'سمكة',e:'🐟'},{en:'snake',ar:'ثعبان',e:'🐍'},
+   {en:'cat',ar:'قطة',e:'🐱'},{en:'monkey',ar:'قرد',e:'🐒'},{en:'bear',ar:'دب',e:'🧸'},{en:'dog',ar:'كلب',e:'🐶'},
+ ]},
+];
+
+// ---------- SPEECH ----------
+let currentRate = 0.45;
+function pickVoice(){
+  const all = speechSynthesis.getVoices();
+  // Prefer a British English voice (en-GB), favouring well-known clear names.
+  const gb = all.filter(v=>v.lang && v.lang.toLowerCase()==='en-gb');
+  const byName = (list)=> list.find(v=>/kate|serena|libby|hazel|george|ryan|daniel|arthur|thomas|oliver/i.test(v.name));
+  return byName(gb) || gb[0] || all.find(v=>v.lang && v.lang.toLowerCase().startsWith('en'));
+}
+function speak(text, rate, cb){
+  if(!('speechSynthesis' in window)){ alert('هذا المتصفح لا يدعم النطق الصوتي'); return; }
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang='en-GB'; u.rate=rate; u.pitch=1.0; u.volume=1;
+  const v = pickVoice(); if(v){ u.voice=v; u.lang=v.lang; }
+  if(cb) u.onend=cb;
+  speechSynthesis.speak(u);
+}
+function repeatSpeak(text, rate, times, card){
+  let n=0;
+  function go(){
+    if(card) card.classList.add('speaking');
+    speak(text, rate, ()=>{
+      if(card) card.classList.remove('speaking');
+      n++;
+      if(n<times) setTimeout(go, 350);
+    });
+  }
+  go();
+}
+window.speechSynthesis.onvoiceschanged = ()=>{};
+
+// ---------- LETTERS ----------
+const lettersGrid = document.getElementById('lettersGrid');
+letters.forEach(L=>{
+  const card = document.createElement('div');
+  card.className='card letterCard';
+  card.innerHTML = `
+    <span class="emoji">${L.e}</span>
+    <span class="en">${L.l}</span>
+    <span class="ar">${L.w} - ${L.ar}</span>
+    <div class="btnrow">
+      <button class="mini slow">🔊 الحرف</button>
+      <button class="mini repeat">🔤 ${L.w}</button>
+    </div>
+    <div class="tip">${L.tip}</div>
+  `;
+  const [letterBtn, wordBtn] = card.querySelectorAll('button');
+  letterBtn.onclick = (e)=>{ e.stopPropagation(); e.preventDefault(); repeatSpeak(L.l, currentRate, 1, card); };
+  wordBtn.onclick = (e)=>{ e.stopPropagation(); e.preventDefault(); repeatSpeak(L.w, currentRate, 1, card); };
+  card.onclick = (e)=>{ if(!e.target.closest('button')) repeatSpeak(L.l, currentRate, 1, card); };
+  lettersGrid.appendChild(card);
+});
+const speedRange=document.getElementById('speedRange'), speedVal=document.getElementById('speedVal');
+speedRange.oninput=()=>{
+  currentRate=parseFloat(speedRange.value);
+  speedVal.textContent = currentRate<0.5 ? 'بطيء جداً' : currentRate<0.65 ? 'بطيء' : 'متوسط';
+};
+
+// ---------- WORDS ----------
+const catChips = document.getElementById('catChips');
+const wordsGrid = document.getElementById('wordsGrid');
+let activeCat = 0;
+function renderChips(){
+  catChips.innerHTML='';
+  categories.forEach((c,i)=>{
+    const b=document.createElement('button');
+    b.className='chip'+(i===activeCat?' active':'');
+    b.textContent=c.name;
+    b.onclick=()=>{ activeCat=i; renderChips(); renderWords(); };
+    catChips.appendChild(b);
+  });
+}
+function renderWords(){
+  wordsGrid.innerHTML='';
+  categories[activeCat].words.forEach(w=>{
+    const card=document.createElement('div');
+    card.className='card';
+    card.innerHTML=`
+      <span class="emoji">${w.e}</span>
+      <span class="en">${w.en}</span>
+      <span class="ar">${w.ar}</span>
+      <div class="btnrow">
+        <button class="mini slow">🔊 اسمع</button>
+        <button class="mini repeat">🔁 كرر</button>
+      </div>
+    `;
+    const [slowBtn, repBtn] = card.querySelectorAll('button');
+    slowBtn.onclick=(e)=>{e.stopPropagation(); repeatSpeak(w.en, 0.42, 1, card);};
+    repBtn.onclick=(e)=>{e.stopPropagation(); repeatSpeak(w.en, 0.42, 3, card);};
+    card.onclick=()=> repeatSpeak(w.en, 0.42, 1, card);
+    wordsGrid.appendChild(card);
+  });
+}
+renderChips(); renderWords();
+
+// ---------- PRACTICE ----------
+const practiceCat = document.getElementById('practiceCat');
+categories.forEach((c,i)=>{
+  const o=document.createElement('option'); o.value=i; o.textContent=c.name; practiceCat.appendChild(o);
+});
+let pIndex=0;
+function renderPractice(){
+  const list = categories[practiceCat.value].words;
+  if(pIndex<0) pIndex=list.length-1;
+  if(pIndex>=list.length) pIndex=0;
+  const w = list[pIndex];
+  document.getElementById('pEmoji').textContent=w.e;
+  document.getElementById('pEn').textContent=w.en;
+  document.getElementById('pAr').textContent=w.ar;
+}
+practiceCat.onchange=()=>{ pIndex=0; renderPractice(); };
+document.getElementById('pNext').onclick=()=>{ pIndex++; renderPractice(); };
+document.getElementById('pPrev').onclick=()=>{ pIndex--; renderPractice(); };
+document.getElementById('pSlow').onclick=()=>{
+  const w=categories[practiceCat.value].words[pIndex];
+  repeatSpeak(w.en,0.45,1,document.getElementById('practiceCard'));
+};
+document.getElementById('pNormal').onclick=()=>{
+  const w=categories[practiceCat.value].words[pIndex];
+  repeatSpeak(w.en,0.85,1,document.getElementById('practiceCard'));
+};
+document.getElementById('pRepeat').onclick=()=>{
+  const w=categories[practiceCat.value].words[pIndex];
+  repeatSpeak(w.en,0.5,3,document.getElementById('practiceCard'));
+};
+renderPractice();
+
+// ---------- INSTALL NOTE ----------
+const installNote = document.getElementById('installNote');
+const installSteps = document.getElementById('installSteps');
+if(installNote){
+  installNote.addEventListener('click', ()=>{
+    installSteps.style.display = installSteps.style.display==='none' ? 'block' : 'none';
+  });
+}
+if('serviceWorker' in navigator){
+  window.addEventListener('load', ()=>{
+    navigator.serviceWorker.register('sw.js').catch(()=>{});
+  });
+}
+let deferredPrompt;
+window.addEventListener('beforeinstallprompt', (e)=>{
+  e.preventDefault();
+  deferredPrompt = e;
+  if(installNote) installNote.onclick = ()=> deferredPrompt && deferredPrompt.prompt();
+});
+
+// ---------- TABS ----------
+document.querySelectorAll('.tabbtn').forEach(btn=>{
+  btn.onclick=()=>{
+    document.querySelectorAll('.tabbtn').forEach(b=>b.classList.remove('active'));
+    document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('panel-'+btn.dataset.tab).classList.add('active');
+  };
+});
+</script>
+</body>
+</html>
